@@ -1,4 +1,7 @@
 using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
@@ -6,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Polly;
 using Syncify.Application.Spotify;
 using Syncify.Application.YouTube;
+using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
 using Syncify.Infrastructure.YouTube;
 
@@ -13,14 +17,33 @@ namespace Syncify.Infrastructure;
 
 public static class DependencyInjection
 {
+    public const string ConnectionStringName = "Syncify";
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
 
+        AddPersistence(services);
         AddYouTube(services);
         AddSpotify(services);
 
         return services;
+    }
+
+    private static void AddPersistence(IServiceCollection services)
+    {
+        services.AddDbContext<SyncifyDbContext>((provider, options) =>
+        {
+            var connectionString = provider.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionStringName)
+                ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
+            options.UseNpgsql(connectionString);
+        });
+
+        services.AddDataProtection()
+            .SetApplicationName("Syncify")
+            .PersistKeysToDbContext<SyncifyDbContext>();
+
+        services.AddScoped<ISpotifyConnectionStore, SpotifyConnectionStore>();
     }
 
     private static void AddYouTube(IServiceCollection services)
