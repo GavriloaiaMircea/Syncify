@@ -70,7 +70,7 @@ public sealed class PlaylistPreviewService(IYouTubeClient youTube, SpotifyTrackF
 
         var tracks = videos
             .Select(video => found.TryGetValue(video.VideoId, out var result)
-                ?new TrackPreview(video, result.Parsed, result.Search)
+                ? new TrackPreview(video, result.Parsed, result.Search)
                 : new TrackPreview(video, null, null))
             .ToList();
 
