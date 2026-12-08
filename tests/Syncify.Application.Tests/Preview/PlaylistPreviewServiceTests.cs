@@ -100,6 +100,36 @@ public sealed class PlaylistPreviewServiceTests
     }
 
     [Fact]
+    public async Task PreviewAsync_SameVideoSeveralTimes_SearchesItOnceAndReportsEveryCopy()
+    {
+        var bilionera = Video(0, "Otilia - Bilionera");
+        var youTube = WithVideos(bilionera, Video(1, "Delia - Ce are ea"), bilionera with { Position = 2 }, bilionera with { Position = 3 });
+        var spotify = new FakeSpotifyClient()
+            .Returns("track:bilionera artist:otilia", Track("bilionera", "Bilionera", "Otilia"));
+
+        var result = await Preview(youTube, spotify);
+
+        spotify.Queries.Count(query => query == "track:bilionera artist:otilia").ShouldBe(1);
+        spotify.Queries.ShouldNotContain("otilia bilionera");
+        var tracks = result.Preview!.Tracks;
+        tracks.Select(track => track.Video.Position).ShouldBe([0, 1, 2, 3]);
+        tracks.Where(track => track.Video.VideoId == bilionera.VideoId)
+            .ShouldAllBe(track => track.Status == PreviewStatus.Matched && track.Search!.Track!.Id == "bilionera");
+        tracks[2].Search.ShouldBeSameAs(tracks[0].Search);
+    }
+
+    [Fact]
+    public async Task PreviewAsync_SameDeletedVideoTwice_IsSkippedBothTimesWithoutSearching()
+    {
+        var spotify = new FakeSpotifyClient();
+
+        var result = await Preview(WithVideos(DeletedVideo(0), DeletedVideo(0) with { Position = 1 }), spotify);
+
+        result.Preview!.Tracks.ShouldAllBe(track => track.Status == PreviewStatus.Skipped);
+        spotify.Queries.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task PreviewAsync_Cancelled_Throws()
     {
         using var cancellation = new CancellationTokenSource();

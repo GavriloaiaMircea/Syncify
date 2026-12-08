@@ -32,11 +32,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("Web");
 
-app.MapGet("/health", () => Results.Ok(new
+app.MapGet("/health", (TimeProvider timeProvider) => Results.Ok(new
 {
     status = "ok",
     service = "syncify-api",
-    timestamp = DateTimeOffset.UtcNow
+    timestamp = timeProvider.GetUtcNow()
 }));
 
 app.Run();

@@ -28,4 +28,13 @@ internal sealed record AlbumObject(string Name);
 
 internal sealed record ApiErrorResponse(ApiError? Error);
 
-internal sealed record ApiError(string? Message);
+/// <summary>
+/// Spotify's error body. On a 429, <see cref="Reason"/> is "QUOTA_EXCEEDED" when the developer account's quota is
+/// used up; a 429 without a reason is a short rate limit.
+/// </summary>
+internal sealed record ApiError(string? Message, string? Reason)
+{
+    public const string QuotaExceededReason = "QUOTA_EXCEEDED";
+
+    public bool IsQuotaExceeded => Reason == QuotaExceededReason;
+}

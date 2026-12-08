@@ -228,6 +228,46 @@ public sealed class SpotifyClientTests : IDisposable
         api.RequestsTo(SpotifyApiFake.SearchPath).Count.ShouldBe(4);
     }
 
+    [Theory]
+    [InlineData("Errors/quota-exceeded.json", 1)]
+    [InlineData("Errors/rate-limited.json", 4)]
+    [InlineData(null, 4)]
+    public async Task SearchTracksAsync_RateLimitedWithBody_RetriesOnlyWithoutQuotaReason(string? fixture, int expectedRequests)
+    {
+        // A short Retry-After that a plain rate limit is retried after; a quota error never is.
+        api.RateLimitSearches("0", fixture);
+
+        var result = await api.CreateClient().SearchTracksAsync(Query, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.RetryAfter.ShouldBe(TimeSpan.Zero);
+        api.RequestsTo(SpotifyApiFake.SearchPath).Count.ShouldBe(expectedRequests);
+    }
+
+    [Fact]
+    public async Task SearchTracksAsync_QuotaExceeded_StillPausesOtherSearchesForRetryAfter()
+    {
+        var time = new FakeTimeProvider();
+        var services = api.CreateServices(timeProvider: time);
+        api.RateLimitFirstSearch("10", "Errors/quota-exceeded.json");
+
+        var first = await services.GetRequiredService<ISpotifyClient>()
+            .SearchTracksAsync(Query, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        first.RetryAfter.ShouldBe(TimeSpan.FromSeconds(10));
+
+        var second = services.GetRequiredService<ISpotifyClient>().SearchTracksAsync($"{Query} 2", CancellationToken.None);
+        await SettleAsync();
+        second.IsCompleted.ShouldBeFalse();
+        api.RequestsTo(SpotifyApiFake.SearchPath).Count.ShouldBe(1);
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        var result = await second.WaitAsync(TimeSpan.FromSeconds(10));
+
+        result.IsSuccess.ShouldBeTrue();
+        api.RequestsTo(SpotifyApiFake.SearchPath).Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task SearchTracksAsync_RateLimitedWithoutRetryAfter_AssumesFiveSeconds()
     {

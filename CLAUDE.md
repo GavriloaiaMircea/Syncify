@@ -51,6 +51,16 @@ The build treats warnings as errors. Run build + tests before every commit.
 - Spotify redirect URI: `http://127.0.0.1:5050/auth/spotify/callback` (Spotify rejects `localhost`).
 - Spotify search (client-credentials token, no login) accepts `limit` up to 10. The app is in development mode: at ~10 searches/second it hit short 429s every ~100 requests and then got a `Retry-After` of ~24 hours. All Spotify API calls go through `SpotifyRequestGate` (app-wide pace, default 2/s, and a shared pause on 429); never bypass it. Keep live runs small and record fixtures in the same run.
 
+## Spotify platform rules (checked 2026-12-08)
+
+- The app is on Spotify's Personal tier (formerly Development Mode): the owner needs Premium; at most 5 users.
+- Playlists: create with `POST /me/playlists`, add tracks with `POST /playlists/{id}/items` (max 100 URIs per request), read with `GET /playlists/{id}/items` (only works for playlists the user owns or collaborates on). The old `/users/{id}/playlists` and `/playlists/{id}/tracks` paths are removed. `GET /tracks?ids=` is removed; multi-item fetches cost one quota unit per item.
+- Search: `limit` at most 10, `offset + limit` at most 1000, `q` at most 250 characters. With `market`, unplayable tracks come back with `is_playable: false`.
+- Quota is counted per developer account. A 429 whose body has `"reason": "QUOTA_EXCEEDED"` is never retried automatically; a plain 429 (no reason) is waited out per `Retry-After` and retried a few times at most.
+- User refresh tokens expire 6 months after the user authorizes; refreshing does not extend them. A refresh response may include a new refresh token that replaces the old one: always store it. `400 invalid_grant` means the user must log in again (an expected outcome, not an exception).
+- App (client-credentials) tokens are for catalog search only and cannot call `/me`. Identify the user by `account_id` from `GET /me`.
+- Developer Terms (effective 2027-01-07): no persistent database or cache of Spotify content. Store only what sync needs (YouTube video → Spotify track ID); keep name/artist snapshots only for tracks awaiting review and delete them once resolved. Never send Spotify data to an AI model. Delete the user's Spotify data within 5 days of disconnecting. Spotify tracks shown in the UI link back to Spotify.
+
 ## Matching notes (from the real playlists)
 
 Titles are mostly Romanian pop/manele, uploaded by label channels, so the channel name rarely identifies the artist. Expect `Artist - Song` with artist joiners `feat.`, `feat`, `x`, `&`, `+`, `,`, `si`/`și`, producer credits `(by X)`, Romanian and English noise (`Videoclip Oficial`, `video oficial`, `Official Video HD`), emojis, ALL CAPS and diacritics. "Not found on Spotify" is a common, valid result.

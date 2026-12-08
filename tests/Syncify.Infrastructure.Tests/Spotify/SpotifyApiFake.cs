@@ -112,19 +112,22 @@ internal sealed class SpotifyApiFake : IDisposable
             .AtPriority(OverridePriority)
             .RespondWith(JsonResponse(statusCode).WithBody(Fixture(fixture)));
 
-    /// <summary>Answers every search with 429 and the given Retry-After header, or none when null.</summary>
-    public void RateLimitSearches(string? retryAfter) =>
+    /// <summary>
+    /// Answers every search with 429 and the given Retry-After header, or none when null, and the body of
+    /// <paramref name="fixture"/>, or none when null.
+    /// </summary>
+    public void RateLimitSearches(string? retryAfter, string? fixture = null) =>
         server.Given(Request.Create().WithPath(SearchPath).UsingGet())
             .AtPriority(OverridePriority)
-            .RespondWith(RateLimitResponse(retryAfter));
+            .RespondWith(RateLimitResponse(retryAfter, fixture));
 
-    /// <summary>Answers the first search with 429, later searches as before.</summary>
-    public void RateLimitFirstSearch(string retryAfter) =>
+    /// <summary>Answers the first search with 429 (and the body of <paramref name="fixture"/> if given), later searches as before.</summary>
+    public void RateLimitFirstSearch(string retryAfter, string? fixture = null) =>
         server.Given(Request.Create().WithPath(SearchPath).UsingGet())
             .InScenario("search rate limited once")
             .WillSetStateTo("recovered")
             .AtPriority(OverridePriority)
-            .RespondWith(RateLimitResponse(retryAfter));
+            .RespondWith(RateLimitResponse(retryAfter, fixture));
 
     public void RespondToSearchWithStatus(int statusCode) =>
         server.Given(Request.Create().WithPath(SearchPath).UsingGet())
@@ -154,9 +157,9 @@ internal sealed class SpotifyApiFake : IDisposable
         server.Dispose();
     }
 
-    private static IResponseBuilder RateLimitResponse(string? retryAfter)
+    private static IResponseBuilder RateLimitResponse(string? retryAfter, string? fixture)
     {
-        var response = Response.Create().WithStatusCode(429);
+        var response = fixture is null ? Response.Create().WithStatusCode(429) : JsonResponse(429).WithBody(Fixture(fixture));
         return retryAfter is null ? response : response.WithHeader("Retry-After", retryAfter);
     }
 

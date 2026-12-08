@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.Logging;
 using Syncify.Application.YouTube;
 using Syncify.Domain.Playlists;
 
@@ -9,7 +10,7 @@ namespace Syncify.Infrastructure.YouTube;
 /// Reads playlists through the YouTube Data API v3. The API key is sent by <see cref="DependencyInjection"/>
 /// as a header so it never appears in URLs or request logs.
 /// </summary>
-internal sealed class YouTubeClient(HttpClient http) : IYouTubeClient
+internal sealed partial class YouTubeClient(HttpClient http, ILogger<YouTubeClient> logger) : IYouTubeClient
 {
     // The maximum for both playlistItems.list and videos.list, so each item page needs exactly one videos call.
     private const string PageSize = "50";
@@ -154,8 +155,17 @@ internal sealed class YouTubeClient(HttpClient http) : IYouTubeClient
                 $"YouTube {resource}.list failed with {(int)response.StatusCode} ({reason ?? "no reason"}).",
                 inner: null,
                 response.StatusCode);
+
+        if (error == YouTubeError.QuotaExceeded)
+        {
+            LogQuotaExceeded(logger, resource);
+        }
+
         return new(null, error);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "YouTube daily quota exceeded on {Resource}.list")]
+    private static partial void LogQuotaExceeded(ILogger logger, string resource);
 
     /// <summary>
     /// Maps only the documented reasons an expected outcome produces. Anything else, such as a 404 caused by a wrong

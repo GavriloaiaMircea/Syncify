@@ -8,13 +8,15 @@ It is a single-user personal tool (one owner with Spotify Premium), not a public
 
 ```
 src/
-  Syncify.Api              ASP.NET Core API (composition root, endpoints)
-  Syncify.Application      Use cases: import, sync, review
-  Syncify.Domain           Entities and track-matching rules (no dependencies)
-  Syncify.Infrastructure   Postgres, Spotify and YouTube clients, background jobs
+  Syncify.Api                    ASP.NET Core API (composition root, endpoints)
+  Syncify.Application            Use cases: import, sync, review
+  Syncify.Domain                 Entities and track-matching rules (no dependencies)
+  Syncify.Infrastructure         Postgres, Spotify and YouTube clients, background jobs
 tests/
-  Syncify.Domain.Tests     xUnit tests for the domain
-web/                       Next.js dashboard
+  Syncify.Domain.Tests           Title parsing and matching rules
+  Syncify.Application.Tests      Use cases, with fake Spotify and YouTube clients
+  Syncify.Infrastructure.Tests   HTTP clients against WireMock fakes of recorded API responses
+web/                             Next.js dashboard
 ```
 
 ## Requirements
