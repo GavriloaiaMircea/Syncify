@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Syncify.Application.Spotify;
 using Syncify.Application.YouTube;
 using Syncify.Domain.Matching;
@@ -20,7 +21,15 @@ public sealed class PlaylistPreviewService(IYouTubeClient youTube, SpotifyTrackF
         }
 
         var videos = playlistResult.Playlist.Videos;
-        var tracks = new TrackPreview[videos.Count];
+
+        // A playlist can hold the same video more than once; each is searched once per run and the result reused.
+        var toSearch = videos
+            .Where(video => video.Availability == VideoAvailability.Available)
+            .DistinctBy(video => video.VideoId, StringComparer.Ordinal)
+            .ToList();
+        var found = new ConcurrentDictionary<string, (ParsedTitle Parsed, TrackSearchResult Search)>(StringComparer.Ordinal);
+
+        var retryAfterLock = new Lock();
         TimeSpan? retryAfter = null;
 
         using var stopSearching = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -28,35 +37,43 @@ public sealed class PlaylistPreviewService(IYouTubeClient youTube, SpotifyTrackF
 
         try
         {
-            await Parallel.ForEachAsync(Enumerable.Range(0, videos.Count), options, async (index, token) =>
+            await Parallel.ForEachAsync(toSearch, options, async (video, token) =>
             {
-                var video = videos[index];
-                if (video.Availability != VideoAvailability.Available)
-                {
-                    tracks[index] = new TrackPreview(video, null, null);
-                    return;
-                }
-
                 var parsed = YouTubeTitleParser.Parse(video.Title, video.ChannelTitle);
                 var search = await finder.FindAsync(parsed.ToTrack(video.Duration), token);
 
                 if (!search.IsSuccess)
                 {
+                    // Both searches in flight can be rate limited; the first answer is the one reported.
+                    lock (retryAfterLock)
+                    {
+                        retryAfter ??= search.RetryAfter;
+                    }
+
                     // Every further request would be rate limited too, so stop and report instead.
-                    retryAfter = search.RetryAfter;
                     await stopSearching.CancelAsync();
                     return;
                 }
 
-                tracks[index] = new TrackPreview(video, parsed, search);
+                found[video.VideoId] = (parsed, search);
             });
         }
         catch (OperationCanceledException) when (retryAfter is not null && !cancellationToken.IsCancellationRequested)
         {
         }
 
-        return retryAfter is { } wait
-            ? PlaylistPreviewResult.SpotifyRateLimited(wait)
-            : PlaylistPreviewResult.Success(new PlaylistPreview(playlistResult.Playlist, tracks));
+        // Every search has finished by now, so retryAfter is read without the lock.
+        if (retryAfter is { } wait)
+        {
+            return PlaylistPreviewResult.SpotifyRateLimited(wait);
+        }
+
+        var tracks = videos
+            .Select(video => found.TryGetValue(video.VideoId, out var result)
+                ? new TrackPreview(video, result.Parsed, result.Search)
+                : new TrackPreview(video, null, null))
+            .ToList();
+
+        return PlaylistPreviewResult.Success(new PlaylistPreview(playlistResult.Playlist, tracks));
     }
 }

@@ -34,7 +34,10 @@ internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> op
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var retryAfter = SpotifyRetryAfter.Read(response, timeProvider.GetUtcNow());
-                if (attempt == MaxRateLimitRetries || retryAfter > settings.MaxRateLimitWait)
+
+                // Spotify asks never to retry a quota error automatically, however short its Retry-After.
+                var error = await SpotifyErrorBody.ReadAsync(response, cancellationToken);
+                if (error is { IsQuotaExceeded: true } || attempt == MaxRateLimitRetries || retryAfter > settings.MaxRateLimitWait)
                 {
                     return SpotifySearchResult.RateLimited(retryAfter);
                 }
@@ -45,7 +48,7 @@ internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> op
 
             if (!response.IsSuccessStatusCode)
             {
-                var message = await ReadErrorMessageAsync(response, cancellationToken);
+                var message = (await SpotifyErrorBody.ReadAsync(response, cancellationToken))?.Message;
                 throw new HttpRequestException(
                     $"Spotify search failed with {(int)response.StatusCode} ({message ?? "no message"}).",
                     inner: null,
@@ -69,17 +72,4 @@ internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> op
         track.Artists.Select(artist => artist.Name).ToList(),
         TimeSpan.FromMilliseconds(track.DurationMs),
         track.Album.Name);
-
-    private static async Task<string?> ReadErrorMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var body = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(cancellationToken);
-            return body?.Error?.Message;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-    }
 }

@@ -12,7 +12,8 @@ Accept: application/json
 ###
 
 # Development only. Needs YouTube:ApiKey, Spotify:ClientId and Spotify:ClientSecret in user-secrets.
-# Searches Spotify for every video (one or two searches each), so a 300-video playlist takes a few seconds.
+# Searches Spotify for every distinct video (one or two searches each) at the app-wide pace of 2 requests/second
+# (Spotify:MaxRequestsPerSecond), so a 300-video playlist takes about 2.5–5 minutes.
 GET {{Syncify.Api_HostAddress}}/dev/preview?link=PLOp8kZQdZGQs
 Accept: application/json
 
