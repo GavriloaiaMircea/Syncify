@@ -3,6 +3,7 @@ using Scalar.AspNetCore;
 using Syncify.Api.Endpoints;
 using Syncify.Application;
 using Syncify.Infrastructure;
+using Syncify.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,8 @@ builder.Services.AddInfrastructure();
 
 var app = builder.Build();
 
+await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -39,4 +42,4 @@ app.MapGet("/health", (TimeProvider timeProvider) => Results.Ok(new
     timestamp = timeProvider.GetUtcNow()
 }));
 
-app.Run();
+await app.RunAsync();

@@ -17,8 +17,11 @@ Personal portfolio project: import YouTube playlists into Spotify and keep them 
 dotnet build Syncify.slnx
 dotnet test Syncify.slnx
 docker compose up -d                      # Postgres
-dotnet run --project src/Syncify.Api      # http://127.0.0.1:5050, docs at /scalar
+dotnet run --project src/Syncify.Api      # http://127.0.0.1:5050, docs at /scalar; applies migrations on startup
 cd web && npm run lint && npm run build
+
+dotnet tool restore                       # dotnet-ef from dotnet-tools.json
+dotnet ef migrations add <Name> --project src/Syncify.Infrastructure --startup-project src/Syncify.Api --output-dir Persistence/Migrations
 ```
 
 The build treats warnings as errors. Run build + tests before every commit.

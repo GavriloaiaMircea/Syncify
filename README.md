@@ -15,7 +15,8 @@ src/
 tests/
   Syncify.Domain.Tests           Title parsing and matching rules
   Syncify.Application.Tests      Use cases, with fake Spotify and YouTube clients
-  Syncify.Infrastructure.Tests   HTTP clients against WireMock fakes of recorded API responses
+  Syncify.Infrastructure.Tests   HTTP clients against WireMock fakes of recorded API responses; persistence
+                                 against real Postgres in Docker (Testcontainers)
 web/                             Next.js dashboard
 ```
 
@@ -31,6 +32,8 @@ web/                             Next.js dashboard
 docker compose up -d
 dotnet run --project src/Syncify.Api
 ```
+
+Postgres must be running before the API starts: the API applies database migrations automatically on startup. The local connection string is in `src/Syncify.Api/appsettings.Development.json` and matches `docker-compose.yml`.
 
 The API runs on `http://127.0.0.1:5050`. Spotify only accepts loopback IP redirect URIs, not `localhost`, so the API uses `127.0.0.1`.
 
