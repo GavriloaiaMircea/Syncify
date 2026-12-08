@@ -1,8 +1,8 @@
 # Syncify
 
-Syncify keeps music playlists in sync across platforms. The first goal is importing YouTube playlists into Spotify and keeping them up to date as the YouTube playlist grows.
+Syncify keeps its owner's YouTube and Spotify playlists in sync: YouTube → Spotify first, then Spotify → YouTube, with a "Sync now" button that brings a linked playlist up to date.
 
-This is a personal project, not a public service.
+It is a single-user personal tool (one owner with Spotify Premium), not a public service. There are no user accounts or multi-tenant features.
 
 ## Repository layout
 
@@ -55,10 +55,14 @@ dotnet user-secrets set "Spotify:ClientId" "<value>" --project src/Syncify.Api
 
 ## Roadmap
 
-1. **Matching engine**: normalize YouTube titles, score Spotify candidates, reject remixes, covers, live versions and similar. Covered by tests built from real playlists.
-2. **First import**: log in with Spotify, read a public YouTube playlist using an API key, create the Spotify playlist and add the matched tracks. Unmatched tracks are listed.
-3. **One-way sync**: link a YouTube playlist to a Spotify playlist and add new tracks, either on a schedule or with a "Sync now" button. Add-only, no duplicates, with sync history and review of ambiguous matches.
-4. **Web dashboard**: live progress, notifications, history and stats.
-5. **Spotify to YouTube**: Google OAuth, YouTube quota budgeting, bidirectional sync.
-6. **Extras**: MCP server, optional AI-assisted matching.
-7. **Mobile app** (Expo).
+1. **Matching engine** (done): normalize YouTube titles, score candidates, reject remixes, covers, live versions and similar. Covered by tests built from real playlists.
+2. **YouTube → Spotify** (in progress): persistence, Spotify login, playlist writes, link a YouTube playlist to a Spotify playlist and "Sync now" (add-only, no duplicates, resumable), review of ambiguous matches.
+3. **Web dashboard**: linked playlists, Sync now, review queue, sync history.
+4. **Spotify → YouTube**: Google OAuth, a YouTube quota budget (about 60 new tracks a day), a resumable first sync that can span several days.
+
+### Ideas, not planned
+
+- Scheduled daily sync
+- MCP server
+- Mobile app
+- AI help with parsing YouTube titles (never with Spotify data)
