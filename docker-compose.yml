@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: syncify
       POSTGRES_PASSWORD: syncify_local
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - syncify-postgres:/var/lib/postgresql/data
 

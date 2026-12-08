@@ -71,7 +71,7 @@ public sealed class SpotifyConnectionTests
 
         connection.RefreshToken.ShouldBe("refresh-2");
         connection.AuthorizedAt.ShouldBe(LoginTime);
-        connection.RefreshTokenExpiresAt.ShouldBe(LoginTime.AddMonths(6));
+        connection.RefreshTokenExpiresAt.ShouldBe(LoginTime.AddDays(180));
     }
 
     [Theory]
@@ -86,11 +86,11 @@ public sealed class SpotifyConnectionTests
     }
 
     [Fact]
-    public void RefreshTokenExpiresAt_IsSixMonthsAfterLogin()
+    public void RefreshTokenExpiresAt_Is180DaysAfterLogin()
     {
         var connection = SpotifyConnection.Authorize("account-1", null, "refresh-1", [], time);
 
-        connection.RefreshTokenExpiresAt.ShouldBe(new DateTimeOffset(2027, 6, 8, 20, 0, 0, TimeSpan.Zero));
+        connection.RefreshTokenExpiresAt.ShouldBe(new DateTimeOffset(2027, 6, 6, 20, 0, 0, TimeSpan.Zero));
     }
 
     [Theory]

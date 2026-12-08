@@ -5,8 +5,9 @@ namespace Syncify.Domain.Spotify;
 /// </summary>
 public sealed class SpotifyConnection
 {
-    // Spotify refresh tokens stop working six months after the user authorizes; refreshing does not extend them.
-    private const int RefreshTokenLifetimeMonths = 6;
+    // Spotify documents refresh tokens as valid for "6 months (180 days)" after the user authorizes; refreshing does not
+    // extend them. A fixed 180 days, not calendar months, so the app never assumes a token lives longer than it does.
+    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(180);
 
     private SpotifyConnection(
         string accountId,
@@ -36,7 +37,7 @@ public sealed class SpotifyConnection
     /// <summary>When the user logged in. Token rotation does not change it.</summary>
     public DateTimeOffset AuthorizedAt { get; }
 
-    public DateTimeOffset RefreshTokenExpiresAt => AuthorizedAt.AddMonths(RefreshTokenLifetimeMonths);
+    public DateTimeOffset RefreshTokenExpiresAt => AuthorizedAt + RefreshTokenLifetime;
 
     /// <summary>A new connection, made when the user has just logged in.</summary>
     public static SpotifyConnection Authorize(
