@@ -1,7 +1,9 @@
 using System.Globalization;
 using Syncify.Application.Preview;
+using Syncify.Application.Sync;
 using Syncify.Application.YouTube;
 using Syncify.Domain.Playlists;
+using Syncify.Domain.Sync;
 
 namespace Syncify.Api.Endpoints;
 
@@ -17,6 +19,12 @@ internal static class DevEndpoints
 
         dev.MapGet("/preview", GetPreview)
             .WithSummary("Matches every video of a YouTube playlist against Spotify and reports the result, e.g. ?link=PLOp8kZQdZGQs.");
+
+        dev.MapPost("/links", LinkPlaylist)
+            .WithSummary("Links a YouTube playlist to a new private Spotify playlist, e.g. ?link=PLOp8kZQdZGQs. Linking again returns the existing link.");
+
+        dev.MapPost("/links/{id:guid}/sync", SyncLink)
+            .WithSummary("Syncs a link (YouTube → Spotify, add-only) within the request and returns how the run ended.");
 
         return app;
     }
@@ -97,6 +105,67 @@ internal static class DevEndpoints
                 track.Search?.Queries,
             }),
         });
+    }
+
+    private static async Task<IResult> LinkPlaylist(
+        string link,
+        PlaylistLinkService links,
+        HttpResponse response,
+        CancellationToken cancellationToken)
+    {
+        if (!YouTubePlaylistId.TryParse(link, out var playlistId))
+        {
+            return InvalidLink();
+        }
+
+        var result = await links.LinkAsync(playlistId, cancellationToken);
+        return result.Status switch
+        {
+            LinkPlaylistStatus.Linked => Results.Created($"/dev/links/{result.Link!.Id}", LinkBody(result.Link)),
+            LinkPlaylistStatus.AlreadyLinked => Results.Ok(LinkBody(result.Link!)),
+            LinkPlaylistStatus.YouTubeFailed => YouTubeProblem(result.YouTubeError!.Value),
+            LinkPlaylistStatus.NotConnected => Results.Problem("Connect a Spotify account first.", statusCode: StatusCodes.Status409Conflict),
+            LinkPlaylistStatus.ReconnectRequired => Results.Problem("The Spotify login stopped working; log in again.", statusCode: StatusCodes.Status409Conflict),
+            LinkPlaylistStatus.SpotifyForbidden => Results.Problem("Spotify refused to create the playlist.", statusCode: StatusCodes.Status403Forbidden),
+            LinkPlaylistStatus.RateLimited => SpotifyRateLimited(response, result.RetryAfter!.Value),
+            _ => throw new InvalidOperationException($"Unhandled link status {result.Status}."),
+        };
+    }
+
+    private static async Task<IResult> SyncLink(Guid id, PlaylistSyncService sync, CancellationToken cancellationToken)
+    {
+        var result = await sync.SyncAsync(id, cancellationToken);
+        return result.Status switch
+        {
+            PlaylistSyncStatus.LinkNotFound => Results.Problem("No such link.", statusCode: StatusCodes.Status404NotFound),
+            PlaylistSyncStatus.AlreadyRunning => Results.Problem("A sync of this link is already running.", statusCode: StatusCodes.Status409Conflict),
+
+            // Every other status is how a run ended; the body says which, so it is not an HTTP error.
+            _ => Results.Ok(new
+            {
+                result.Status,
+                RetryAfterSeconds = result.RetryAfter is { } wait ? Math.Ceiling(wait.TotalSeconds) : (double?)null,
+                result.YouTubeError,
+                result.Summary,
+            }),
+        };
+    }
+
+    private static object LinkBody(PlaylistLink link) => new
+    {
+        link.Id,
+        YouTubePlaylistId = link.YouTubePlaylistId.Value,
+        link.SpotifyPlaylistId,
+        link.SpotifyPlaylistUrl,
+        link.CreatedAt,
+        SyncedVideos = link.SyncedVideoIds.Count,
+        link.LastRun,
+    };
+
+    private static IResult SpotifyRateLimited(HttpResponse response, TimeSpan retryAfter)
+    {
+        response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        return Results.Problem("Spotify is rate limiting requests; try again later.", statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
     private static IResult InvalidLink() =>

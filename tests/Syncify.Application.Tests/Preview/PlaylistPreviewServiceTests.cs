@@ -16,7 +16,7 @@ public sealed class PlaylistPreviewServiceTests
     public async Task PreviewAsync_PlaylistCannotBeRead_ReturnsYouTubeError(YouTubeError error)
     {
         var spotify = new FakeSpotifyClient();
-        var service = new PlaylistPreviewService(new FakeYouTubeClient(YouTubePlaylistResult.Failure(error)), new SpotifyTrackFinder(spotify));
+        var service = new PlaylistPreviewService(new FakeYouTubeClient(YouTubePlaylistResult.Failure(error)), new VideoTrackSearch(new SpotifyTrackFinder(spotify)));
 
         var result = await service.PreviewAsync(PlaylistId, CancellationToken.None);
 
@@ -134,7 +134,7 @@ public sealed class PlaylistPreviewServiceTests
     {
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
-        var service = new PlaylistPreviewService(WithVideos(Video(0, "Otilia - Bilionera")), new SpotifyTrackFinder(new FakeSpotifyClient()));
+        var service = new PlaylistPreviewService(WithVideos(Video(0, "Otilia - Bilionera")), new VideoTrackSearch(new SpotifyTrackFinder(new FakeSpotifyClient())));
 
         await Should.ThrowAsync<OperationCanceledException>(() => service.PreviewAsync(PlaylistId, cancellation.Token));
     }
@@ -151,5 +151,5 @@ public sealed class PlaylistPreviewServiceTests
     }
 
     private static Task<PlaylistPreviewResult> Preview(FakeYouTubeClient youTube, FakeSpotifyClient spotify) =>
-        new PlaylistPreviewService(youTube, new SpotifyTrackFinder(spotify)).PreviewAsync(PlaylistId, CancellationToken.None);
+        new PlaylistPreviewService(youTube, new VideoTrackSearch(new SpotifyTrackFinder(spotify))).PreviewAsync(PlaylistId, CancellationToken.None);
 }

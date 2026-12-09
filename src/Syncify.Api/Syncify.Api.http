@@ -29,3 +29,17 @@ Accept: application/json
 DELETE {{Syncify.Api_HostAddress}}/auth/spotify
 
 ###
+
+# Development only. Needs a connected Spotify account (open /auth/spotify/login in a browser first).
+# Creates a private Spotify playlist named after the YouTube playlist and stores the link; linking again returns it.
+POST {{Syncify.Api_HostAddress}}/dev/links?link=PLOp8kZQdZGQs
+Accept: application/json
+
+###
+
+# Development only. Use the id returned above. Searches the videos with no stored match (at the app-wide Spotify
+# pace), then appends the matched tracks the link has never added. A second run adds nothing new.
+POST {{Syncify.Api_HostAddress}}/dev/links/00000000-0000-0000-0000-000000000000/sync
+Accept: application/json
+
+###

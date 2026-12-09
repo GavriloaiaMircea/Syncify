@@ -34,6 +34,11 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+}
+
+// Also under "Testing", the Api tests' environment, which loads neither appsettings.Development.json nor user secrets.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+{
     app.MapDevEndpoints();
 }
 

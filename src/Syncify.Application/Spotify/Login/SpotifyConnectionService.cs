@@ -1,6 +1,12 @@
+using Syncify.Application.Sync;
+
 namespace Syncify.Application.Spotify.Login;
 
-public sealed class SpotifyConnectionService(SpotifyStoredConnection storedConnection, TimeProvider timeProvider)
+public sealed class SpotifyConnectionService(
+    SpotifyStoredConnection storedConnection,
+    IPlaylistSyncStore syncStore,
+    SyncLeases syncLeases,
+    TimeProvider timeProvider)
 {
     public static readonly TimeSpan ReconnectWarning = TimeSpan.FromDays(14);
 
@@ -18,6 +24,18 @@ public sealed class SpotifyConnectionService(SpotifyStoredConnection storedConne
                 connection.IsRefreshTokenExpiringWithin(ReconnectWarning, timeProvider));
     }
 
-    /// <summary>Forgets the account: the stored connection and the access token in memory.</summary>
-    public Task DisconnectAsync(CancellationToken cancellationToken) => storedConnection.ForgetAsync(cancellationToken);
+    /// <summary>
+    /// Forgets the account: the stored connection, the access token in memory, and every link, synced video and
+    /// match (Spotify Developer Terms: the user's Spotify data goes when they disconnect). Running syncs are stopped
+    /// first, so none writes anything after the delete. Only an explicit disconnect does this: a login that merely
+    /// stopped working keeps the sync data for when the owner logs in again.
+    /// </summary>
+    public async Task DisconnectAsync(CancellationToken cancellationToken)
+    {
+        using (await syncLeases.BlockAsync(cancellationToken))
+        {
+            await syncStore.DeleteAllAsync(cancellationToken);
+            await storedConnection.ForgetAsync(cancellationToken);
+        }
+    }
 }

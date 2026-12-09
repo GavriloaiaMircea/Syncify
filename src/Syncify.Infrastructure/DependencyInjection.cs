@@ -10,6 +10,7 @@ using Polly;
 using Syncify.Application.Spotify;
 using Syncify.Application.Spotify.Login;
 using Syncify.Application.Spotify.Playlists;
+using Syncify.Application.Sync;
 using Syncify.Application.YouTube;
 using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
@@ -46,6 +47,7 @@ public static class DependencyInjection
             .PersistKeysToDbContext<SyncifyDbContext>();
 
         services.AddScoped<ISpotifyConnectionStore, SpotifyConnectionStore>();
+        services.AddScoped<IPlaylistSyncStore, PlaylistSyncStore>();
     }
 
     private static void AddYouTube(IServiceCollection services)
