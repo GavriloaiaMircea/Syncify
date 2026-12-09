@@ -255,16 +255,17 @@ public sealed class PlaylistSyncServiceTests : IDisposable
     {
         Use(new SyncTestBed(Song(0)).Matches(0));
         var link = await bed.LinkAsync();
-        bed.YouTube.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (readReached, releaseRead) = bed.YouTube.HoldReads();
         var readsBefore = bed.YouTube.Reads;
         var first = bed.SyncAsync(link.Id);
+        await readReached.WaitAsync(TimeSpan.FromSeconds(5));
 
         var second = await bed.SyncAsync(link.Id);
 
         second.Status.ShouldBe(PlaylistSyncStatus.AlreadyRunning);
         bed.YouTube.Reads.ShouldBe(readsBefore + 1);
-        bed.YouTube.Gate.SetResult();
-        (await first).Status.ShouldBe(PlaylistSyncStatus.Completed);
+        releaseRead();
+        (await first.WaitAsync(TimeSpan.FromSeconds(5))).Status.ShouldBe(PlaylistSyncStatus.Completed);
         bed.Playlists.AddRequests.Count.ShouldBe(1);
 
         (await bed.SyncAsync(link.Id)).Status.ShouldBe(PlaylistSyncStatus.Completed);

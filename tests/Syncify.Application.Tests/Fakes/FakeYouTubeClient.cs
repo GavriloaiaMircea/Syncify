@@ -10,21 +10,29 @@ internal sealed class FakeYouTubeClient(YouTubePlaylistResult result) : IYouTube
     /// <summary>What every read returns; a test can change it between runs.</summary>
     public YouTubePlaylistResult Result { get; set; } = result;
 
-    /// <summary>When set, a read waits for it (or for its cancellation token) before answering.</summary>
-    public TaskCompletionSource? Gate { get; set; }
-
-    /// <summary>Signalled when a read has started, so a test can act while it waits on <see cref="Gate"/>.</summary>
-    public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private (TaskCompletionSource Reached, TaskCompletionSource Release)? hold;
 
     public int Reads => Volatile.Read(ref reads);
+
+    /// <summary>
+    /// Holds every later read open until the returned release is called, and signals when one has arrived, so a test
+    /// can act while a read is in flight.
+    /// </summary>
+    public (Task Reached, Action Release) HoldReads()
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hold = (reached, release);
+        return (reached.Task, () => release.TrySetResult());
+    }
 
     public async Task<YouTubePlaylistResult> GetPlaylistAsync(YouTubePlaylistId playlistId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref reads);
-        ReadStarted.TrySetResult();
-        if (Gate is { } gate)
+        if (hold is var (reached, release))
         {
-            await gate.Task.WaitAsync(cancellationToken);
+            reached.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
         }
 
         return Result;

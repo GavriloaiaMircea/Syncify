@@ -119,27 +119,26 @@ public sealed class SpotifyConnectionServiceTests
     [Fact]
     public async Task DisconnectAsync_SyncRunning_StopsItBeforeDeletingAndRefusesNewOnesMeanwhile()
     {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
         var running = leases.TryAcquire(SyncLeases.SyncKey(Guid.NewGuid()), CancellationToken.None).Lease!;
-        var job = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(Timeout.Infinite, running.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                running.Dispose();
-            }
-        });
         SyncLeaseRefusal? refusalDuringDelete = null;
         syncStore.BeforeDeleteAll = () =>
-        {
-            job.IsCompleted.ShouldBeTrue();
             refusalDuringDelete = leases.TryAcquire(SyncLeases.SyncKey(Guid.NewGuid()), CancellationToken.None).Refusal;
-        };
 
-        await Service().DisconnectAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        var disconnect = Service().DisconnectAsync(CancellationToken.None);
 
+        running.WasStopped.ShouldBeTrue();
+
+        // Only the running sync letting go of its lease can let the disconnect go on, so these hold without waiting.
+        disconnect.IsCompleted.ShouldBeFalse();
+        syncStore.DeleteAllCalls.ShouldBe(0);
+        store.Connection.ShouldNotBeNull();
+
+        running.Dispose();
+        await disconnect.WaitAsync(TimeSpan.FromSeconds(5));
+
+        syncStore.DeleteAllCalls.ShouldBe(1);
+        store.Connection.ShouldBeNull();
         refusalDuringDelete.ShouldBe(SyncLeaseRefusal.Blocked);
         using var afterwards = leases.TryAcquire("next", CancellationToken.None).Lease;
         afterwards.ShouldNotBeNull();

@@ -30,7 +30,8 @@ public sealed class SyncLeasesTests
         var first = leases.TryAcquire("a", CancellationToken.None).Lease!;
 
         var waiting = leases.AcquireAsync("a", CancellationToken.None);
-        await Task.Delay(50);
+
+        // Only the release below can complete it, so this holds without waiting for anything.
         waiting.IsCompleted.ShouldBeFalse();
 
         first.Dispose();
@@ -42,23 +43,16 @@ public sealed class SyncLeasesTests
     public async Task BlockAsync_LeasesHeld_StopsThemWaitsForThemAndRefusesNewOnesUntilDisposed()
     {
         var running = leases.TryAcquire("a", CancellationToken.None).Lease!;
-        var job = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(Timeout.Infinite, running.Token);
-            }
-            catch (OperationCanceledException)
-            {
-            }
 
-            running.WasStopped.ShouldBeTrue();
-            running.Dispose();
-        });
+        var blocking = leases.BlockAsync(CancellationToken.None);
 
-        var block = await leases.BlockAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        running.Token.IsCancellationRequested.ShouldBeTrue();
+        running.WasStopped.ShouldBeTrue();
 
-        job.IsCompleted.ShouldBeTrue();
+        // Only the job letting go of its lease can complete the block, so this holds without waiting for anything.
+        blocking.IsCompleted.ShouldBeFalse();
+        running.Dispose();
+        var block = await blocking.WaitAsync(TimeSpan.FromSeconds(5));
         leases.TryAcquire("b", CancellationToken.None).Refusal.ShouldBe(SyncLeaseRefusal.Blocked);
         (await leases.AcquireAsync("b", CancellationToken.None)).ShouldBeNull();
 
