@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Syncify.Application.Spotify.Login;
+using Syncify.Application.Sync;
 using Syncify.Application.Tests.Fakes;
 using Syncify.Domain.Spotify;
+using Syncify.Domain.Sync;
 
 namespace Syncify.Application.Tests.Spotify.Login;
 
@@ -13,6 +15,8 @@ public sealed class SpotifyConnectionServiceTests
 
     private readonly FakeTimeProvider time = new(AuthorizedAt);
     private readonly FakeSpotifyConnectionStore store = new();
+    private readonly FakePlaylistSyncStore syncStore = new();
+    private readonly SyncLeases leases = new();
     private readonly SpotifyUserAccessToken accessToken;
 
     public SpotifyConnectionServiceTests() => accessToken = new SpotifyUserAccessToken(time);
@@ -94,6 +98,65 @@ public sealed class SpotifyConnectionServiceTests
         await Should.NotThrowAsync(() => Service().DisconnectAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task DisconnectAsync_WithSyncData_DeletesEveryLinkSyncedVideoAndMatch()
+    {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
+        var link = PlaylistLink.Create(FakeYouTubeClient.PlaylistId, "spotifyPlaylist", time);
+        await syncStore.AddLinkAsync(link, CancellationToken.None);
+        await syncStore.AddSyncedVideosAsync(link.Id, ["video1"], AuthorizedAt, CancellationToken.None);
+        await syncStore.AddMatchAsync(VideoMatch.Matched("video1", "track1", AuthorizedAt), CancellationToken.None);
+
+        await Service().DisconnectAsync(CancellationToken.None);
+
+        syncStore.DeleteAllCalls.ShouldBe(1);
+        syncStore.Links.ShouldBeEmpty();
+        syncStore.SyncedVideos.ShouldBeEmpty();
+        syncStore.Matches.ShouldBeEmpty();
+        store.Connection.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task DisconnectAsync_SyncRunning_StopsItBeforeDeletingAndRefusesNewOnesMeanwhile()
+    {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
+        var running = leases.TryAcquire(SyncLeases.SyncKey(Guid.NewGuid()), CancellationToken.None).Lease!;
+        SyncLeaseRefusal? refusalDuringDelete = null;
+        syncStore.BeforeDeleteAll = () =>
+            refusalDuringDelete = leases.TryAcquire(SyncLeases.SyncKey(Guid.NewGuid()), CancellationToken.None).Refusal;
+
+        var disconnect = Service().DisconnectAsync(CancellationToken.None);
+
+        running.WasStopped.ShouldBeTrue();
+
+        // Only the running sync letting go of its lease can let the disconnect go on, so these hold without waiting.
+        disconnect.IsCompleted.ShouldBeFalse();
+        syncStore.DeleteAllCalls.ShouldBe(0);
+        store.Connection.ShouldNotBeNull();
+
+        running.Dispose();
+        await disconnect.WaitAsync(TimeSpan.FromSeconds(5));
+
+        syncStore.DeleteAllCalls.ShouldBe(1);
+        store.Connection.ShouldBeNull();
+        refusalDuringDelete.ShouldBe(SyncLeaseRefusal.Blocked);
+        using var afterwards = leases.TryAcquire("next", CancellationToken.None).Lease;
+        afterwards.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_StoredTokenCannotBeDecrypted_KeepsTheSyncData()
+    {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
+        store.ReadError = new CryptographicException("The key was not found in the key ring.");
+        await syncStore.AddMatchAsync(VideoMatch.NotFound("video1", AuthorizedAt), CancellationToken.None);
+
+        await Service().GetStatusAsync(CancellationToken.None);
+
+        syncStore.DeleteAllCalls.ShouldBe(0);
+        syncStore.Matches.Count.ShouldBe(1);
+    }
+
     private SpotifyConnectionService Service() =>
-        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance), time);
+        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance), syncStore, leases, time);
 }

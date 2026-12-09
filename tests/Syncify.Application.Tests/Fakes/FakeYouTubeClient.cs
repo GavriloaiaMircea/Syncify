@@ -5,8 +5,38 @@ namespace Syncify.Application.Tests.Fakes;
 
 internal sealed class FakeYouTubeClient(YouTubePlaylistResult result) : IYouTubeClient
 {
-    public Task<YouTubePlaylistResult> GetPlaylistAsync(YouTubePlaylistId playlistId, CancellationToken cancellationToken) =>
-        Task.FromResult(result);
+    private int reads;
+
+    /// <summary>What every read returns; a test can change it between runs.</summary>
+    public YouTubePlaylistResult Result { get; set; } = result;
+
+    private (TaskCompletionSource Reached, TaskCompletionSource Release)? hold;
+
+    public int Reads => Volatile.Read(ref reads);
+
+    /// <summary>
+    /// Holds every later read open until the returned release is called, and signals when one has arrived, so a test
+    /// can act while a read is in flight.
+    /// </summary>
+    public (Task Reached, Action Release) HoldReads()
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hold = (reached, release);
+        return (reached.Task, () => release.TrySetResult());
+    }
+
+    public async Task<YouTubePlaylistResult> GetPlaylistAsync(YouTubePlaylistId playlistId, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref reads);
+        if (hold is var (reached, release))
+        {
+            reached.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+        }
+
+        return Result;
+    }
 
     public static YouTubePlaylistId PlaylistId { get; } =
         YouTubePlaylistId.TryParse("PLOp8kZQdZGQs", out var id) ? id : throw new InvalidOperationException();

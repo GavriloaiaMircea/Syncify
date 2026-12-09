@@ -20,7 +20,7 @@ internal sealed class SpotifyPlaylistClient(
     TimeProvider timeProvider) : ISpotifyPlaylistClient
 {
     /// <summary>The most URIs Spotify accepts in one add request.</summary>
-    public const int MaxUrisPerRequest = 100;
+    public const int MaxUrisPerRequest = SpotifyTrackUri.MaxPerAddRequest;
 
     /// <summary>Items per page when reading a playlist (Spotify allows up to 100).</summary>
     public const int PageSize = 50;
