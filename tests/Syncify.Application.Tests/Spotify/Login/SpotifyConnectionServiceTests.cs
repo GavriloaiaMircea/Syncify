@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Syncify.Application.Spotify.Login;
 using Syncify.Application.Tests.Fakes;
@@ -11,7 +13,9 @@ public sealed class SpotifyConnectionServiceTests
 
     private readonly FakeTimeProvider time = new(AuthorizedAt);
     private readonly FakeSpotifyConnectionStore store = new();
-    private readonly FakeSpotifyUserAccessToken accessToken = new();
+    private readonly SpotifyUserAccessToken accessToken;
+
+    public SpotifyConnectionServiceTests() => accessToken = new SpotifyUserAccessToken(time);
 
     [Fact]
     public async Task GetStatusAsync_NothingConnected_ReturnsNotConnected()
@@ -48,6 +52,31 @@ public sealed class SpotifyConnectionServiceTests
     }
 
     [Fact]
+    public async Task GetStatusAsync_StoredTokenCannotBeDecrypted_ForgetsTheConnectionAndReturnsNotConnected()
+    {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
+        store.ReadError = new CryptographicException("The key was not found in the key ring.");
+        accessToken.Set("access", AuthorizedAt.AddHours(1));
+
+        var status = await Service().GetStatusAsync(CancellationToken.None);
+
+        status.ShouldBe(SpotifyConnectionStatus.NotConnected);
+        store.Deletes.ShouldBe(1);
+        store.Connection.ShouldBeNull();
+        accessToken.Current.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task GetStatusAsync_StoreFailsOtherwise_Throws()
+    {
+        store.ReadError = new InvalidOperationException("database down");
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Service().GetStatusAsync(CancellationToken.None));
+
+        store.Deletes.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task DisconnectAsync_Connected_DeletesTheConnectionAndForgetsTheAccessToken()
     {
         store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
@@ -65,5 +94,6 @@ public sealed class SpotifyConnectionServiceTests
         await Should.NotThrowAsync(() => Service().DisconnectAsync(CancellationToken.None));
     }
 
-    private SpotifyConnectionService Service() => new(store, accessToken, time);
+    private SpotifyConnectionService Service() =>
+        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance), time);
 }

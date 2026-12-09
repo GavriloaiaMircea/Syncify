@@ -1,15 +1,12 @@
 namespace Syncify.Application.Spotify.Login;
 
-public sealed class SpotifyConnectionService(
-    ISpotifyConnectionStore connections,
-    ISpotifyUserAccessToken accessToken,
-    TimeProvider timeProvider)
+public sealed class SpotifyConnectionService(SpotifyStoredConnection storedConnection, TimeProvider timeProvider)
 {
     public static readonly TimeSpan ReconnectWarning = TimeSpan.FromDays(14);
 
     public async Task<SpotifyConnectionStatus> GetStatusAsync(CancellationToken cancellationToken)
     {
-        var connection = await connections.GetCurrentAsync(cancellationToken);
+        var (connection, _) = await storedConnection.ReadAsync(cancellationToken);
 
         return connection is null
             ? SpotifyConnectionStatus.NotConnected
@@ -22,9 +19,5 @@ public sealed class SpotifyConnectionService(
     }
 
     /// <summary>Forgets the account: the stored connection and the access token in memory.</summary>
-    public async Task DisconnectAsync(CancellationToken cancellationToken)
-    {
-        accessToken.Clear();
-        await connections.DeleteAsync(cancellationToken);
-    }
+    public Task DisconnectAsync(CancellationToken cancellationToken) => storedConnection.ForgetAsync(cancellationToken);
 }

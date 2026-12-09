@@ -167,6 +167,18 @@ public sealed class SpotifyClientTests : IDisposable
         exception.Message.ShouldContain("Invalid limit");
     }
 
+    [Fact]
+    public async Task SearchTracksAsync_AppTokenRequestFailsOnce_RetriesItAndSucceeds()
+    {
+        // Unlike the user-token requests, asking for an app token twice is harmless.
+        api.RespondOnce("POST", SpotifyApiFake.TokenPath, 500, "{}");
+
+        var result = await api.CreateClient().SearchTracksAsync(Query, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        api.RequestsTo(SpotifyApiFake.TokenPath).Count.ShouldBe(2);
+    }
+
     [Theory]
     [InlineData(500)]
     [InlineData(503)]

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Polly;
 using Syncify.Application.Spotify;
 using Syncify.Application.Spotify.Login;
+using Syncify.Application.Spotify.Playlists;
 using Syncify.Application.YouTube;
 using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
@@ -77,9 +78,17 @@ public static class DependencyInjection
         services.AddTransient<SpotifyRateLimitHandler>();
         services.AddTransient<SpotifyAppAuthenticationHandler>();
 
+        // App tokens only: asking again after a lost response just issues another app token, so retries stay on.
         services.AddHttpClient(SpotifyAppTokenProvider.HttpClientName, (provider, http) =>
             http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.AccountsBaseAddress)
             .AddStandardResilienceHandler();
+
+        // The code exchange and the user-token refresh: neither may be sent twice. The code is single-use, and a
+        // refresh whose lost response rotated the refresh token would be retried with the old one, get invalid_grant
+        // and delete the connection.
+        services.AddHttpClient(SpotifyLoginClient.UserAccountsHttpClientName, (provider, http) =>
+            http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.AccountsBaseAddress)
+            .AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
 
         services.AddHttpClient<ISpotifyClient, SpotifyClient>((provider, http) =>
             http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.ApiBaseAddress)
@@ -89,15 +98,21 @@ public static class DependencyInjection
             .AddHttpMessageHandler<SpotifyAppAuthenticationHandler>()
             .AddStandardResilienceHandler(LeaveRateLimitsToTheClient);
 
-        services.AddSingleton<SpotifyUserAccessToken>();
-        services.AddSingleton<ISpotifyUserAccessToken>(provider => provider.GetRequiredService<SpotifyUserAccessToken>());
         services.AddTransient<ISpotifyLoginClient, SpotifyLoginClient>();
+        services.AddScoped<ISpotifyPlaylistClient, SpotifyPlaylistClient>();
 
-        // Same pipeline as the search client, minus the app token: these requests carry the user's token.
+        // Same pipeline as the search client, minus the app token: these requests carry the user's token. POSTs are
+        // not retried: if Spotify applied an add or a create but the response was lost, a retry would add the tracks
+        // twice or make a second playlist. A 429 is still retried by SpotifyRateLimitRetries: it was not applied.
         services.AddHttpClient(SpotifyLoginClient.UserApiHttpClientName, (provider, http) =>
             http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.ApiBaseAddress)
             .AddHttpMessageHandler<SpotifyRateLimitHandler>()
-            .AddStandardResilienceHandler(LeaveRateLimitsToTheClient);
+            .AddStandardResilienceHandler(options =>
+            {
+                LeaveRateLimitsToTheClient(options);
+                // After LeaveRateLimitsToTheClient: it wraps the ShouldHandle set there.
+                options.Retry.DisableForUnsafeHttpMethods();
+            });
     }
 
     // The clients handle 429 themselves: they wait out a short Retry-After and report a long one as a result. Retrying

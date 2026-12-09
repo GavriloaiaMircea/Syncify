@@ -8,6 +8,9 @@ namespace Syncify.Application.Spotify;
 public interface ISpotifyConnectionStore
 {
     /// <summary>The connected account, or <see langword="null"/> when no account is connected.</summary>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">
+    /// The stored refresh token cannot be decrypted, e.g. because the encryption keys were lost.
+    /// </exception>
     Task<SpotifyConnection?> GetCurrentAsync(CancellationToken cancellationToken);
 
     /// <summary>Stores the connection, replacing any connection stored before, even one for another account.</summary>

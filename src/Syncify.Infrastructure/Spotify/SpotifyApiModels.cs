@@ -45,6 +45,26 @@ internal sealed record UserTokenResponse(
     [property: JsonPropertyName("refresh_token")] string? RefreshToken,
     [property: JsonPropertyName("scope")] string? Scope);
 
+internal sealed record CreatePlaylistRequest(string Name, string? Description, bool Public);
+
+internal sealed record CreatedPlaylistResponse(
+    string Id,
+    [property: JsonPropertyName("external_urls")] ExternalUrls? ExternalUrls);
+
+internal sealed record ExternalUrls(string? Spotify);
+
+internal sealed record AddItemsRequest(IReadOnlyList<string> Uris);
+
+internal sealed record SnapshotResponse([property: JsonPropertyName("snapshot_id")] string? SnapshotId);
+
+/// <summary>A page of <c>GET /playlists/{id}/items</c>, filtered to <see cref="SpotifyPlaylistClient.ItemFields"/>.</summary>
+internal sealed record PlaylistItemsPage(IReadOnlyList<PlaylistItemEntry> Items, string? Next);
+
+/// <summary>Since the February 2026 changes the track (or episode) is under <c>item</c>, formerly <c>track</c>.</summary>
+internal sealed record PlaylistItemEntry(PlaylistItemObject? Item);
+
+internal sealed record PlaylistItemObject(string? Uri);
+
 internal sealed record UserProfileResponse(
     [property: JsonPropertyName("account_id")] string? AccountId,
     [property: JsonPropertyName("display_name")] string? DisplayName);

@@ -2,6 +2,7 @@ using System.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using Syncify.Application;
 using Syncify.Application.Spotify;
 using WireMock;
 using WireMock.Matchers;
@@ -23,6 +24,10 @@ internal sealed class SpotifyApiFake : IDisposable
     public const string UserAccessToken = "fake-user-access-token";
     public const string UserRefreshToken = "fake-user-refresh-token";
     public const string RedirectUri = "http://127.0.0.1:5050/auth/spotify/callback";
+    public const string RefreshedAccessToken = "fake-refreshed-access-token";
+    public const string CreatePlaylistPath = "/v1/me/playlists";
+    public const string PlaylistId = "fakePlaylistId00000001";
+    public const string PlaylistItemsPath = $"/v1/playlists/{PlaylistId}/items";
 
     // Lower wins, so a test can replace the default answer.
     private const int OverridePriority = 1;
@@ -42,9 +47,25 @@ internal sealed class SpotifyApiFake : IDisposable
             .AtPriority(DefaultPriority - 1)
             .RespondWith(JsonResponse(200).WithBody(Fixture("user-token.json")));
 
+        server.Given(RefreshRequest())
+            .AtPriority(DefaultPriority - 1)
+            .RespondWith(JsonResponse(200).WithBody(Fixture("user-token-refresh.json")));
+
         server.Given(Request.Create().WithPath(MePath).UsingGet())
             .AtPriority(DefaultPriority)
             .RespondWith(JsonResponse(200).WithBody(Fixture("me.json")));
+
+        server.Given(Request.Create().WithPath(CreatePlaylistPath).UsingPost())
+            .AtPriority(DefaultPriority)
+            .RespondWith(JsonResponse(201).WithBody(Fixture("Playlists/create.json")));
+
+        server.Given(Request.Create().WithPath(PlaylistItemsPath).UsingPost())
+            .AtPriority(DefaultPriority)
+            .RespondWith(JsonResponse(201).WithBody(Fixture("Playlists/add-items.json")));
+
+        server.Given(Request.Create().WithPath(PlaylistItemsPath).UsingGet())
+            .AtPriority(DefaultPriority)
+            .RespondWith(JsonResponse(200).WithBody(Fixture("Playlists/items.json")));
 
         server.Given(Request.Create().WithPath(SearchPath).UsingGet())
             .AtPriority(DefaultPriority)
@@ -72,7 +93,8 @@ internal sealed class SpotifyApiFake : IDisposable
         string? market = null,
         TimeProvider? timeProvider = null,
         TimeSpan? maxRateLimitWait = null,
-        double maxRequestsPerSecond = 1000)
+        double maxRequestsPerSecond = 1000,
+        ISpotifyConnectionStore? connectionStore = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -100,7 +122,14 @@ internal sealed class SpotifyApiFake : IDisposable
             services.AddSingleton(timeProvider);
         }
 
+        services.AddApplication();
         services.AddInfrastructure();
+
+        // The playlist tests need a connected account but no database.
+        if (connectionStore is not null)
+        {
+            services.AddSingleton(connectionStore);
+        }
 
         // Keep the real retry policy but without the backoff, so retry tests take milliseconds.
         services.ConfigureAll<HttpStandardResilienceOptions>(options => options.Retry.Delay = TimeSpan.Zero);
@@ -160,10 +189,10 @@ internal sealed class SpotifyApiFake : IDisposable
             .AtPriority(OverridePriority)
             .RespondWith(JsonResponse(statusCode).WithBody(Fixture(fixture)));
 
-    public void RespondToCodeExchangeWithJson(string json) =>
+    public void RespondToCodeExchangeWithJson(string json, int statusCode = 200) =>
         server.Given(CodeExchangeRequest())
             .AtPriority(OverridePriority)
-            .RespondWith(JsonResponse(200).WithBody(json));
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
 
     public void RespondToMeWithJson(string json, int statusCode = 200) =>
         server.Given(Request.Create().WithPath(MePath).UsingGet())
@@ -182,6 +211,54 @@ internal sealed class SpotifyApiFake : IDisposable
             .WillSetStateTo("recovered")
             .AtPriority(OverridePriority)
             .RespondWith(RateLimitResponse(retryAfter, null));
+
+    public void RespondToRefresh(string fixture, int statusCode) =>
+        server.Given(RefreshRequest())
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(Fixture(fixture)));
+
+    public void RespondToRefreshWithJson(string json, int statusCode = 200) =>
+        server.Given(RefreshRequest())
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
+
+    public void RateLimitRefresh(string retryAfter) =>
+        server.Given(RefreshRequest())
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, "Errors/rate-limited.json"));
+
+    /// <summary>Answers <paramref name="method"/> requests to <paramref name="path"/> with this status and JSON body.</summary>
+    public void Respond(string method, string path, int statusCode, string json) =>
+        server.Given(Request.Create().WithPath(path).UsingMethod(method))
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
+
+    /// <summary>Like <see cref="Respond"/>, but only for the first such request; later ones get the default answer.</summary>
+    public void RespondOnce(string method, string path, int statusCode, string json) =>
+        server.Given(Request.Create().WithPath(path).UsingMethod(method))
+            .InScenario($"{method} {path} answered once")
+            .WillSetStateTo("done")
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
+
+    /// <summary>Answers a <c>GET</c> of the playlist's items at this offset.</summary>
+    public void RespondToItemsPage(int offset, string json) =>
+        server.Given(Request.Create().WithPath(PlaylistItemsPath).UsingGet().WithParam("offset", offset.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(200).WithBody(json));
+
+    /// <summary>Answers the first such request with 429 and this Retry-After, later ones with the default answer.</summary>
+    public void RateLimitOnce(string method, string path, string retryAfter) =>
+        server.Given(Request.Create().WithPath(path).UsingMethod(method))
+            .InScenario($"{method} {path} rate limited once")
+            .WillSetStateTo("done")
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, "Errors/rate-limited.json"));
+
+    public void RateLimit(string method, string path, string retryAfter, string fixture) =>
+        server.Given(Request.Create().WithPath(path).UsingMethod(method))
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, fixture));
 
     public static IReadOnlyDictionary<string, string> FormFields(IRequestMessage request) =>
         HttpUtility.ParseQueryString(request.Body ?? "").AllKeys
@@ -206,6 +283,9 @@ internal sealed class SpotifyApiFake : IDisposable
 
     private static IRequestBuilder CodeExchangeRequest() =>
         Request.Create().WithPath(TokenPath).UsingPost().WithBody(new WildcardMatcher("*grant_type=authorization_code*"));
+
+    private static IRequestBuilder RefreshRequest() =>
+        Request.Create().WithPath(TokenPath).UsingPost().WithBody(new WildcardMatcher("*grant_type=refresh_token*"));
 
     private static IResponseBuilder RateLimitResponse(string? retryAfter, string? fixture)
     {
