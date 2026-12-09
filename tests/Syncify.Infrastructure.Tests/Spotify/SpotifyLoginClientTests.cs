@@ -245,6 +245,31 @@ public sealed class SpotifyLoginClientTests : IDisposable
         error.StatusCode.ShouldBe(System.Net.HttpStatusCode.ServiceUnavailable);
     }
 
+    [Theory]
+    [InlineData(500)]
+    [InlineData(503)]
+    public async Task RefreshAccessTokenAsync_ServerError_IsNotSentTwice(int statusCode)
+    {
+        // A lost response may have rotated the token; a retry would send the old one and get invalid_grant.
+        api.RespondToRefreshWithJson("{}", statusCode);
+
+        await Should.ThrowAsync<HttpRequestException>(
+            () => Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None));
+
+        api.RequestsTo(SpotifyApiFake.TokenPath).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ExchangeCodeAsync_ServerError_IsNotSentTwiceBecauseTheCodeIsSingleUse()
+    {
+        api.RespondToCodeExchangeWithJson("{}", 500);
+
+        await Should.ThrowAsync<HttpRequestException>(
+            () => Client().ExchangeCodeAsync("the-code", "the-verifier", CancellationToken.None));
+
+        api.RequestsTo(SpotifyApiFake.TokenPath).Count.ShouldBe(1);
+    }
+
     [Fact]
     public async Task GetCurrentUserAsync_RecordedResponse_ReturnsAccountIdAndDisplayName()
     {

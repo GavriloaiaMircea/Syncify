@@ -213,7 +213,8 @@ public sealed class SpotifyUserTokenServiceTests : IDisposable
         "account", "Owner", "stored-refresh-token", ["playlist-modify-private"], AuthorizedAt);
 
     private SpotifyUserTokenService Service() =>
-        new(store, spotify, accessToken, NullLogger<SpotifyUserTokenService>.Instance);
+        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance),
+            store, spotify, accessToken, NullLogger<SpotifyUserTokenService>.Instance);
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

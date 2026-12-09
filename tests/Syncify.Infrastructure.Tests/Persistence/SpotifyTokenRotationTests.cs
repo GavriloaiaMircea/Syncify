@@ -73,6 +73,18 @@ public sealed class SpotifyTokenRotationTests(PostgresFixture postgres) : IAsync
         spotify.SentRefreshToken.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task GetStatusAsync_StoredTokenCannotBeDecrypted_DeletesTheConnectionAndReturnsNotConnected()
+    {
+        await ScalarAsync<object>("UPDATE spotify_connection SET refresh_token_protected = 'CfDJ8-not-a-valid-payload' RETURNING id");
+
+        await using var scope = services.CreateAsyncScope();
+        var status = await scope.ServiceProvider.GetRequiredService<SpotifyConnectionService>().GetStatusAsync(CancellationToken.None);
+
+        status.ShouldBe(SpotifyConnectionStatus.NotConnected);
+        (await ScalarAsync<long>("SELECT count(*) FROM spotify_connection")).ShouldBe(0);
+    }
+
     private async Task<SpotifyAccessTokenResult> GetAccessTokenAsync()
     {
         await using var scope = services.CreateAsyncScope();

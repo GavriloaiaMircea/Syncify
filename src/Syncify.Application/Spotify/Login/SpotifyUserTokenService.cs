@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
-using Syncify.Domain.Spotify;
 
 namespace Syncify.Application.Spotify.Login;
 
@@ -10,6 +8,7 @@ namespace Syncify.Application.Spotify.Login;
 /// <see cref="SpotifyUserAccessToken"/> singleton.
 /// </summary>
 public sealed partial class SpotifyUserTokenService(
+    SpotifyStoredConnection storedConnection,
     ISpotifyConnectionStore connections,
     ISpotifyLoginClient spotify,
     SpotifyUserAccessToken accessToken,
@@ -23,16 +22,10 @@ public sealed partial class SpotifyUserTokenService(
 
     private async Task<SpotifyAccessTokenResult> RefreshAsync(CancellationToken cancellationToken)
     {
-        SpotifyConnection? connection;
-        try
+        var (connection, wasUnreadable) = await storedConnection.ReadAsync(cancellationToken);
+        if (wasUnreadable)
         {
-            connection = await connections.GetCurrentAsync(cancellationToken);
-        }
-        catch (CryptographicException)
-        {
-            // E.g. the Data Protection keys were lost. The token is useless, and keeping it would fail every request.
-            LogUnreadableRefreshToken(logger);
-            return await ForgetConnectionAsync();
+            return SpotifyAccessTokenResult.ReconnectRequired;
         }
 
         if (connection is null)
@@ -46,7 +39,8 @@ public sealed partial class SpotifyUserTokenService(
         if (refresh.RefreshTokenRejected)
         {
             LogRefreshTokenRejected(logger);
-            return await ForgetConnectionAsync();
+            await storedConnection.ForgetAsync(CancellationToken.None);
+            return SpotifyAccessTokenResult.ReconnectRequired;
         }
 
         if (!refresh.IsSuccess)
@@ -65,18 +59,7 @@ public sealed partial class SpotifyUserTokenService(
         return SpotifyAccessTokenResult.Success(tokens.AccessToken);
     }
 
-    private async Task<SpotifyAccessTokenResult> ForgetConnectionAsync()
-    {
-        accessToken.Clear();
-        await connections.DeleteAsync(CancellationToken.None);
-        return SpotifyAccessTokenResult.ReconnectRequired;
-    }
-
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Spotify refused the stored refresh token (expired or revoked); the connection was deleted and the owner must log in again")]
     private static partial void LogRefreshTokenRejected(ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Warning,
-        Message = "The stored Spotify refresh token cannot be decrypted; the connection was deleted and the owner must log in again")]
-    private static partial void LogUnreadableRefreshToken(ILogger logger);
 }

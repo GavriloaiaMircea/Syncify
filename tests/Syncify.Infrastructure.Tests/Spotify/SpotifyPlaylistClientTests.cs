@@ -212,6 +212,55 @@ public sealed class SpotifyPlaylistClientTests : IDisposable
         error.Message.ShouldContain("Invalid base62 id");
     }
 
+    [Theory]
+    [InlineData(500)]
+    [InlineData(503)]
+    public async Task AddTracksAsync_ServerError_IsNotSentTwice(int statusCode)
+    {
+        // Spotify may have added the batch before the response was lost; sending it again would duplicate it.
+        api.Respond("POST", SpotifyApiFake.PlaylistItemsPath, statusCode, ErrorJson(statusCode));
+
+        await Should.ThrowAsync<HttpRequestException>(
+            () => Client().AddTracksAsync(PlaylistId, ["spotify:track:a"], CancellationToken.None));
+
+        AddRequests().Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(500)]
+    [InlineData(503)]
+    public async Task CreatePlaylistAsync_ServerError_IsNotSentTwice(int statusCode)
+    {
+        api.Respond("POST", SpotifyApiFake.CreatePlaylistPath, statusCode, ErrorJson(statusCode));
+
+        await Should.ThrowAsync<HttpRequestException>(
+            () => Client().CreatePlaylistAsync("name", null, CancellationToken.None));
+
+        api.RequestsTo(SpotifyApiFake.CreatePlaylistPath).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetTrackUrisAsync_ServerErrorOnce_RetriesAndSucceeds()
+    {
+        api.RespondOnce("GET", SpotifyApiFake.PlaylistItemsPath, 500, ErrorJson(500));
+
+        var result = await Client().GetTrackUrisAsync(PlaylistId, CancellationToken.None);
+
+        result.Value.ShouldBe(["spotify:track:5Cmg8c4WWohkaXwIYGL20n", "spotify:track:0UZrcIJLweMCgbnNnZOLwG"]);
+        ReadRequests().Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AddTracksAsync_RateLimitedOnce_RetriesBecauseNothingWasAdded()
+    {
+        api.RateLimitOnce("POST", SpotifyApiFake.PlaylistItemsPath, "0");
+
+        var result = await Client().AddTracksAsync(PlaylistId, ["spotify:track:a"], CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        AddRequests().Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task GetTrackUrisAsync_UnauthorizedOnce_RefreshesOnceAndRetries()
     {

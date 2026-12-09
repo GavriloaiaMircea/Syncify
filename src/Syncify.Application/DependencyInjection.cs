@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<SpotifyLoginService>();
         services.AddScoped<SpotifyConnectionService>();
         services.AddSingleton<SpotifyUserAccessToken>();
+        services.AddScoped<SpotifyStoredConnection>();
         services.AddScoped<SpotifyUserTokenService>();
 
         return services;

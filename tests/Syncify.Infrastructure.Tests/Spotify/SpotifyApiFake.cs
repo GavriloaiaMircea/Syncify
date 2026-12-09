@@ -189,10 +189,10 @@ internal sealed class SpotifyApiFake : IDisposable
             .AtPriority(OverridePriority)
             .RespondWith(JsonResponse(statusCode).WithBody(Fixture(fixture)));
 
-    public void RespondToCodeExchangeWithJson(string json) =>
+    public void RespondToCodeExchangeWithJson(string json, int statusCode = 200) =>
         server.Given(CodeExchangeRequest())
             .AtPriority(OverridePriority)
-            .RespondWith(JsonResponse(200).WithBody(json));
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
 
     public void RespondToMeWithJson(string json, int statusCode = 200) =>
         server.Given(Request.Create().WithPath(MePath).UsingGet())
@@ -246,6 +246,14 @@ internal sealed class SpotifyApiFake : IDisposable
         server.Given(Request.Create().WithPath(PlaylistItemsPath).UsingGet().WithParam("offset", offset.ToString(System.Globalization.CultureInfo.InvariantCulture)))
             .AtPriority(OverridePriority)
             .RespondWith(JsonResponse(200).WithBody(json));
+
+    /// <summary>Answers the first such request with 429 and this Retry-After, later ones with the default answer.</summary>
+    public void RateLimitOnce(string method, string path, string retryAfter) =>
+        server.Given(Request.Create().WithPath(path).UsingMethod(method))
+            .InScenario($"{method} {path} rate limited once")
+            .WillSetStateTo("done")
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, "Errors/rate-limited.json"));
 
     public void RateLimit(string method, string path, string retryAfter, string fixture) =>
         server.Given(Request.Create().WithPath(path).UsingMethod(method))

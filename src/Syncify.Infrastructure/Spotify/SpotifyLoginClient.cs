@@ -20,6 +20,9 @@ internal sealed partial class SpotifyLoginClient(
     /// <summary>Web API requests made with the user's token. They go through <see cref="SpotifyRateLimitHandler"/>.</summary>
     public const string UserApiHttpClientName = "SpotifyUserApi";
 
+    /// <summary>The accounts service for the code exchange and token refresh. It never retries a POST.</summary>
+    public const string UserAccountsHttpClientName = "SpotifyUserAccounts";
+
     // Wrong client ID or redirect URI: configuration to fix, not a login outcome.
     private const string InvalidClient = "invalid_client";
 
@@ -46,7 +49,7 @@ internal sealed partial class SpotifyLoginClient(
     public async Task<SpotifyCodeExchangeResult> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        var http = httpClientFactory.CreateClient(SpotifyAppTokenProvider.HttpClientName);
+        var http = httpClientFactory.CreateClient(UserAccountsHttpClientName);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/token")
         {
@@ -102,7 +105,7 @@ internal sealed partial class SpotifyLoginClient(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(refreshToken);
 
-        var http = httpClientFactory.CreateClient(SpotifyAppTokenProvider.HttpClientName);
+        var http = httpClientFactory.CreateClient(UserAccountsHttpClientName);
 
         // PKCE: the client ID instead of the secret, as in the code exchange.
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/token")
