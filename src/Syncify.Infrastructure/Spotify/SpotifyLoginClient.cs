@@ -23,6 +23,9 @@ internal sealed partial class SpotifyLoginClient(
     // Wrong client ID or redirect URI: configuration to fix, not a login outcome.
     private const string InvalidClient = "invalid_client";
 
+    // A refresh token that expired or was revoked: the user has to log in again.
+    private const string InvalidGrant = "invalid_grant";
+
     public Uri BuildAuthorizeUri(string state, string codeChallenge, IReadOnlyList<string> scopes)
     {
         var settings = options.Value;
@@ -93,6 +96,65 @@ internal sealed partial class SpotifyLoginClient(
             requestedAt + TimeSpan.FromSeconds(body.ExpiresIn),
             body.RefreshToken,
             (body.Scope ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    public async Task<SpotifyTokenRefreshResult> RefreshAccessTokenAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(refreshToken);
+
+        var http = httpClientFactory.CreateClient(SpotifyAppTokenProvider.HttpClientName);
+
+        // PKCE: the client ID instead of the secret, as in the code exchange.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/token")
+        {
+            Content = new FormUrlEncodedContent(
+            [
+                new("grant_type", "refresh_token"),
+                new("refresh_token", refreshToken),
+                new("client_id", options.Value.ClientId),
+            ]),
+        };
+
+        var requestedAt = timeProvider.GetUtcNow();
+        using var response = await http.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var error = await ReadTokenErrorAsync(response, cancellationToken);
+            if (error == InvalidGrant)
+            {
+                return SpotifyTokenRefreshResult.Rejected();
+            }
+
+            // invalid_client and anything else is configuration or a bug, not something a new login fixes.
+            throw new HttpRequestException(
+                $"Spotify rejected the token refresh with {error ?? "no error code"}. Check Spotify:ClientId.",
+                inner: null,
+                response.StatusCode);
+        }
+
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            return SpotifyTokenRefreshResult.RateLimited(SpotifyRetryAfter.Read(response, timeProvider.GetUtcNow()));
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"Spotify token refresh failed with {(int)response.StatusCode}.", inner: null, response.StatusCode);
+        }
+
+        var body = await response.Content.ReadFromJsonAsync<UserTokenResponse>(cancellationToken)
+            ?? throw new InvalidOperationException("Spotify returned an empty token response.");
+        if (string.IsNullOrWhiteSpace(body.AccessToken))
+        {
+            throw new InvalidOperationException("Spotify's token refresh response has no access token.");
+        }
+
+        return SpotifyTokenRefreshResult.Success(new SpotifyRefreshedTokens(
+            body.AccessToken,
+            requestedAt + TimeSpan.FromSeconds(body.ExpiresIn),
+            string.IsNullOrWhiteSpace(body.RefreshToken) ? null : body.RefreshToken));
     }
 
     public async Task<SpotifyUserProfileResult> GetCurrentUserAsync(string accessToken, CancellationToken cancellationToken)

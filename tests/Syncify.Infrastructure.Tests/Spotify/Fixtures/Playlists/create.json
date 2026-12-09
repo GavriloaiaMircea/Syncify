@@ -1,0 +1,39 @@
+{
+  "collaborative": false,
+  "description": "Created by Syncify's live check. Safe to delete.",
+  "external_urls": {
+    "spotify": "https://open.spotify.com/playlist/fakePlaylistId00000001"
+  },
+  "followers": {
+    "href": null,
+    "total": 0
+  },
+  "href": "https://api.spotify.com/v1/playlists/fakePlaylistId00000001",
+  "id": "fakePlaylistId00000001",
+  "images": [],
+  "primary_color": null,
+  "name": "Syncify test (safe to delete)",
+  "type": "playlist",
+  "uri": "spotify:playlist:fakePlaylistId00000001",
+  "owner": {
+    "href": "https://api.spotify.com/v1/users/fake-user-id",
+    "id": "fake-user-id",
+    "type": "user",
+    "uri": "spotify:user:fake-user-id",
+    "display_name": null,
+    "external_urls": {
+      "spotify": "https://open.spotify.com/user/fake-user-id"
+    }
+  },
+  "public": false,
+  "snapshot_id": "fakeSnapshotAfterCreate0",
+  "items": {
+    "limit": 100,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "href": "https://api.spotify.com/v1/playlists/fakePlaylistId00000001/items",
+    "total": 0,
+    "items": []
+  }
+}

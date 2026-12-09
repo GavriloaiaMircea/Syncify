@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Polly;
 using Syncify.Application.Spotify;
 using Syncify.Application.Spotify.Login;
+using Syncify.Application.Spotify.Playlists;
 using Syncify.Application.YouTube;
 using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
@@ -89,9 +90,8 @@ public static class DependencyInjection
             .AddHttpMessageHandler<SpotifyAppAuthenticationHandler>()
             .AddStandardResilienceHandler(LeaveRateLimitsToTheClient);
 
-        services.AddSingleton<SpotifyUserAccessToken>();
-        services.AddSingleton<ISpotifyUserAccessToken>(provider => provider.GetRequiredService<SpotifyUserAccessToken>());
         services.AddTransient<ISpotifyLoginClient, SpotifyLoginClient>();
+        services.AddScoped<ISpotifyPlaylistClient, SpotifyPlaylistClient>();
 
         // Same pipeline as the search client, minus the app token: these requests carry the user's token.
         services.AddHttpClient(SpotifyLoginClient.UserApiHttpClientName, (provider, http) =>

@@ -9,13 +9,14 @@ public sealed class SpotifyLoginServiceTests
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeSpotifyLoginClient spotify = new();
     private readonly FakeSpotifyConnectionStore store = new();
-    private readonly FakeSpotifyUserAccessToken accessToken = new();
+    private readonly SpotifyUserAccessToken accessToken;
     private readonly PendingSpotifyLogins pending;
     private readonly SpotifyLoginService service;
 
     public SpotifyLoginServiceTests()
     {
         pending = new PendingSpotifyLogins(time);
+        accessToken = new SpotifyUserAccessToken(time);
         service = new SpotifyLoginService(spotify, pending, store, accessToken, time);
     }
 

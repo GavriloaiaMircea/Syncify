@@ -7,7 +7,7 @@ public sealed class SpotifyLoginService(
     ISpotifyLoginClient spotify,
     PendingSpotifyLogins pendingLogins,
     ISpotifyConnectionStore connections,
-    ISpotifyUserAccessToken accessToken,
+    SpotifyUserAccessToken accessToken,
     TimeProvider timeProvider)
 {
     // The value Spotify (like RFC 6749) sends when the user clicks Cancel on the consent page.

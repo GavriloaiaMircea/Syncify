@@ -2,7 +2,7 @@ namespace Syncify.Application.Spotify.Login;
 
 public sealed class SpotifyConnectionService(
     ISpotifyConnectionStore connections,
-    ISpotifyUserAccessToken accessToken,
+    SpotifyUserAccessToken accessToken,
     TimeProvider timeProvider)
 {
     public static readonly TimeSpan ReconnectWarning = TimeSpan.FromDays(14);

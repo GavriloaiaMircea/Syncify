@@ -11,7 +11,9 @@ public sealed class SpotifyConnectionServiceTests
 
     private readonly FakeTimeProvider time = new(AuthorizedAt);
     private readonly FakeSpotifyConnectionStore store = new();
-    private readonly FakeSpotifyUserAccessToken accessToken = new();
+    private readonly SpotifyUserAccessToken accessToken;
+
+    public SpotifyConnectionServiceTests() => accessToken = new SpotifyUserAccessToken(time);
 
     [Fact]
     public async Task GetStatusAsync_NothingConnected_ReturnsNotConnected()

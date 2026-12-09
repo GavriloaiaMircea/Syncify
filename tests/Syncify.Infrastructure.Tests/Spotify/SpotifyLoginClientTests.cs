@@ -159,6 +159,93 @@ public sealed class SpotifyLoginClientTests : IDisposable
     }
 
     [Fact]
+    public async Task RefreshAccessTokenAsync_Always_PostsTheRefreshGrantWithTheClientIdAndNoSecret()
+    {
+        await Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None);
+
+        var request = api.RequestsTo(SpotifyApiFake.TokenPath).ShouldHaveSingleItem();
+        SpotifyApiFake.Header(request, "Content-Type").ShouldStartWith("application/x-www-form-urlencoded");
+        SpotifyApiFake.Header(request, "Authorization").ShouldBeNull();
+        SpotifyApiFake.FormFields(request).ShouldBe(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = "the-refresh-token",
+            ["client_id"] = SpotifyApiFake.ClientId,
+        });
+        request.Body!.ShouldNotContain(SpotifyApiFake.ClientSecret);
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_RecordedResponseWithoutRotation_ReturnsTheTokenAndNoRefreshToken()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
+
+        var result = await Client(time).RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Tokens.AccessToken.ShouldBe(SpotifyApiFake.RefreshedAccessToken);
+        result.Tokens.AccessTokenExpiresAt.ShouldBe(time.GetUtcNow().AddHours(1));
+        result.Tokens.RefreshToken.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_ResponseWithANewRefreshToken_ReturnsIt()
+    {
+        // The documented rotation response: the recorded refresh did not rotate.
+        api.RespondToRefreshWithJson(
+            """{"access_token":"a","token_type":"Bearer","expires_in":3600,"scope":"playlist-modify-private","refresh_token":"rotated"}""");
+
+        var result = await Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None);
+
+        result.Tokens!.RefreshToken.ShouldBe("rotated");
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_InvalidGrant_ReturnsRejected()
+    {
+        api.RespondToRefresh("Errors/invalid-grant.json", 400);
+
+        var result = await Client().RefreshAccessTokenAsync("revoked", CancellationToken.None);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.RefreshTokenRejected.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_InvalidClient_ThrowsBecauseTheConfigurationIsWrong()
+    {
+        api.RespondToRefresh("Errors/invalid-client.json", 400);
+
+        var error = await Should.ThrowAsync<HttpRequestException>(
+            () => Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None));
+
+        error.Message.ShouldContain("invalid_client");
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_RateLimited_ReturnsRateLimitedNotRejected()
+    {
+        api.RateLimitRefresh("0");
+
+        var result = await Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.RefreshTokenRejected.ShouldBeFalse();
+        result.RetryAfter.ShouldBe(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task RefreshAccessTokenAsync_ServerError_Throws()
+    {
+        api.RespondToRefreshWithJson("{}", 503);
+
+        var error = await Should.ThrowAsync<HttpRequestException>(
+            () => Client().RefreshAccessTokenAsync("the-refresh-token", CancellationToken.None));
+
+        error.StatusCode.ShouldBe(System.Net.HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
     public async Task GetCurrentUserAsync_RecordedResponse_ReturnsAccountIdAndDisplayName()
     {
         var result = await Client().GetCurrentUserAsync(SpotifyApiFake.UserAccessToken, CancellationToken.None);
@@ -282,28 +369,6 @@ public sealed class SpotifyLoginClientTests : IDisposable
 
         result.IsSuccess.ShouldBeTrue();
         api.RequestsTo(SpotifyApiFake.MePath).Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void SpotifyUserAccessToken_SetThenClear_ForgetsTheToken()
-    {
-        var holder = api.CreateServices().GetRequiredService<SpotifyUserAccessToken>();
-        var expiresAt = new DateTimeOffset(2026, 12, 9, 13, 0, 0, TimeSpan.Zero);
-
-        holder.Set("token", expiresAt);
-        holder.Current.ShouldBe(("token", expiresAt));
-
-        holder.Clear();
-
-        holder.Current.ShouldBeNull();
-    }
-
-    [Fact]
-    public void SpotifyUserAccessToken_Interface_IsTheSameSingleton()
-    {
-        var services = api.CreateServices();
-
-        services.GetRequiredService<ISpotifyUserAccessToken>().ShouldBeSameAs(services.GetRequiredService<SpotifyUserAccessToken>());
     }
 
     private ISpotifyLoginClient Client(TimeProvider? time = null) =>
