@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Web;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Syncify.TestSupport;
 
 namespace Syncify.Api.Tests.Spotify;
@@ -55,6 +59,39 @@ public sealed class SpotifyAuthEndpointsTests(PostgresFixture postgres) : IAsync
         var status = await GetStatusAsync();
         status.GetProperty("connected").GetBoolean().ShouldBeTrue();
         status.GetProperty("displayName").GetString().ShouldBe("Fake Owner");
+    }
+
+    [Fact]
+    public async Task Callback_BrowserAbandonsTheRequestDuringTheCodeExchange_StillCompletesTheLogin()
+    {
+        var watcher = new RequestAbortWatcher("/auth/spotify/callback");
+        await using var watched = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(watcher)));
+        using var watchedBrowser = watched.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var (exchangeArrived, releaseExchange) = spotify.HoldCodeExchanges();
+        using var startLogin = await watchedBrowser.GetAsync("/auth/spotify/login");
+        var state = HttpUtility.ParseQueryString(startLogin.Headers.Location!.Query)["state"];
+
+        using var abandon = new CancellationTokenSource();
+        var callback = watchedBrowser.GetAsync($"/auth/spotify/callback?code=the-code&state={state}", abandon.Token);
+        await exchangeArrived.WaitAsync(TimeSpan.FromSeconds(10));
+        await abandon.CancelAsync();
+        await watcher.Aborted.WaitAsync(TimeSpan.FromSeconds(10));
+        releaseExchange();
+
+        // How the abandoned client call ends is up to TestServer; the server-side abort above is what matters.
+        await Should.ThrowAsync<OperationCanceledException>(() => callback.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        // The server finishes on its own after the browser has gone; nothing reports back but the stored connection.
+        var connected = false;
+        for (var deadline = DateTime.UtcNow.AddSeconds(10); !connected && DateTime.UtcNow < deadline; await Task.Delay(50))
+        {
+            var status = await watchedBrowser.GetFromJsonAsync<JsonElement>("/auth/spotify/status");
+            connected = status.GetProperty("connected").GetBoolean();
+        }
+
+        connected.ShouldBeTrue();
+        spotify.RequestCount(SpotifyFake.MePath).ShouldBe(1);
     }
 
     [Fact]

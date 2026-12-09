@@ -27,6 +27,29 @@ internal sealed class SpotifyFake : IDisposable
     public void RejectCodes() =>
         server.Given(CodeExchange()).AtPriority(1).RespondWith(Json(400, "Errors/invalid-grant.json"));
 
+    /// <summary>
+    /// Holds every code exchange open until the returned release is called, and signals when one has arrived, so a
+    /// test can act while the exchange is in flight.
+    /// </summary>
+    public (Task Arrived, Action Release) HoldCodeExchanges()
+    {
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var body = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Spotify", "Fixtures", "user-token.json"));
+
+        server.Given(CodeExchange()).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json; charset=utf-8")
+            .WithBody(async _ =>
+            {
+                arrived.TrySetResult();
+                await release.Task;
+                return body;
+            }));
+
+        return (arrived.Task, () => release.TrySetResult());
+    }
+
     public void Dispose()
     {
         server.Stop();

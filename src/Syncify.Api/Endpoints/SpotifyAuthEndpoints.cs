@@ -33,9 +33,10 @@ internal static class SpotifyAuthEndpoints
         string? error,
         SpotifyLoginService login,
         IOptions<WebOptions> web,
-        CancellationToken cancellationToken)
+        IHostApplicationLifetime lifetime)
     {
-        var outcome = await login.CompleteLoginAsync(code, state, error, cancellationToken);
+        // Not the request token: the state is used up and the code is single-use, so a browser that gives up must not lose the login.
+        var outcome = await login.CompleteLoginAsync(code, state, error, lifetime.ApplicationStopping);
         var flag = outcome switch
         {
             SpotifyLoginOutcome.Connected => "connected",
