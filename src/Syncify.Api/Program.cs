@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
+using Syncify.Api;
 using Syncify.Api.Endpoints;
 using Syncify.Application;
 using Syncify.Infrastructure;
@@ -18,6 +19,9 @@ builder.Services.AddCors(options =>
 });
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOptions<WebOptions>()
+    .BindConfiguration(WebOptions.SectionName)
+    .ValidateDataAnnotations();
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
@@ -34,6 +38,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Web");
+
+app.MapSpotifyAuthEndpoints();
 
 app.MapGet("/health", (TimeProvider timeProvider) => Results.Ok(new
 {

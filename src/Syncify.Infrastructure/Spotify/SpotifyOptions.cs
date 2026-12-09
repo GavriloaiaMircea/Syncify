@@ -18,6 +18,10 @@ public sealed class SpotifyOptions
     [Required]
     public Uri ApiBaseAddress { get; set; } = new("https://api.spotify.com/v1/");
 
+    /// <summary>The login callback. Must match a redirect URI registered in the Spotify dashboard exactly.</summary>
+    [Required]
+    public Uri RedirectUri { get; set; } = new("http://127.0.0.1:5050/auth/spotify/callback");
+
     /// <summary>
     /// ISO 3166-1 alpha-2 country whose catalog is searched. Client-credentials tokens have no user country, so
     /// without a market Spotify returns tracks that may not be playable where the playlist is listened to.

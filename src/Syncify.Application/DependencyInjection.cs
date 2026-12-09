@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Syncify.Application.Preview;
 using Syncify.Application.Spotify;
+using Syncify.Application.Spotify.Login;
 
 namespace Syncify.Application;
 
@@ -10,6 +11,9 @@ public static class DependencyInjection
     {
         services.AddTransient<SpotifyTrackFinder>();
         services.AddTransient<PlaylistPreviewService>();
+        services.AddSingleton<PendingSpotifyLogins>();
+        services.AddScoped<SpotifyLoginService>();
+        services.AddScoped<SpotifyConnectionService>();
 
         return services;
     }

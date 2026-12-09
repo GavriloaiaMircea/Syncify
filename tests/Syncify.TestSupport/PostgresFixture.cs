@@ -1,7 +1,8 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Xunit;
 
-namespace Syncify.Infrastructure.Tests.Persistence;
+namespace Syncify.TestSupport;
 
 /// <summary>
 /// One Postgres container for the whole collection. Each test gets its own empty database in it, so tests stay

@@ -1,3 +1,5 @@
+using Syncify.TestSupport;
+
 namespace Syncify.Infrastructure.Tests.Persistence;
 
 [CollectionDefinition(Name)]

@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Syncify.Infrastructure.Persistence;
 
+using Syncify.TestSupport;
+
 namespace Syncify.Infrastructure.Tests.Persistence;
 
 [Collection(PostgresCollection.Name)]

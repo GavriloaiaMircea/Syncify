@@ -1,0 +1,23 @@
+{
+  "account_id": "fakeAccount01",
+  "display_name": "Fake Owner",
+  "external_urls": {
+    "spotify": "https://open.spotify.com/user/fake-user-id"
+  },
+  "href": "https://api.spotify.com/v1/users/fake-user-id",
+  "id": "fake-user-id",
+  "images": [
+    {
+      "height": 300,
+      "url": "https://i.scdn.co/image/fake-profile-image-1",
+      "width": 300
+    },
+    {
+      "height": 64,
+      "url": "https://i.scdn.co/image/fake-profile-image-2",
+      "width": 64
+    }
+  ],
+  "type": "user",
+  "uri": "spotify:user:fake-user-id"
+}

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Syncify.Application.Spotify;
 using WireMock;
+using WireMock.Matchers;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
@@ -18,6 +19,10 @@ internal sealed class SpotifyApiFake : IDisposable
     public const string AccessToken = "test-access-token";
     public const string TokenPath = "/accounts/api/token";
     public const string SearchPath = "/v1/search";
+    public const string MePath = "/v1/me";
+    public const string UserAccessToken = "fake-user-access-token";
+    public const string UserRefreshToken = "fake-user-refresh-token";
+    public const string RedirectUri = "http://127.0.0.1:5050/auth/spotify/callback";
 
     // Lower wins, so a test can replace the default answer.
     private const int OverridePriority = 1;
@@ -31,6 +36,15 @@ internal sealed class SpotifyApiFake : IDisposable
         server.Given(Request.Create().WithPath(TokenPath).UsingPost())
             .AtPriority(DefaultPriority)
             .RespondWith(JsonResponse(200).WithBody(Fixture("token.json")));
+
+        // Same path as the app token; the grant type in the form tells them apart.
+        server.Given(CodeExchangeRequest())
+            .AtPriority(DefaultPriority - 1)
+            .RespondWith(JsonResponse(200).WithBody(Fixture("user-token.json")));
+
+        server.Given(Request.Create().WithPath(MePath).UsingGet())
+            .AtPriority(DefaultPriority)
+            .RespondWith(JsonResponse(200).WithBody(Fixture("me.json")));
 
         server.Given(Request.Create().WithPath(SearchPath).UsingGet())
             .AtPriority(DefaultPriority)
@@ -141,6 +155,39 @@ internal sealed class SpotifyApiFake : IDisposable
             .AtPriority(OverridePriority)
             .RespondWith(Response.Create().WithStatusCode(statusCode));
 
+    public void RespondToCodeExchange(string fixture, int statusCode) =>
+        server.Given(CodeExchangeRequest())
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(Fixture(fixture)));
+
+    public void RespondToCodeExchangeWithJson(string json) =>
+        server.Given(CodeExchangeRequest())
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(200).WithBody(json));
+
+    public void RespondToMeWithJson(string json, int statusCode = 200) =>
+        server.Given(Request.Create().WithPath(MePath).UsingGet())
+            .AtPriority(OverridePriority)
+            .RespondWith(JsonResponse(statusCode).WithBody(json));
+
+    public void RateLimitMe(string retryAfter, string? fixture = null) =>
+        server.Given(Request.Create().WithPath(MePath).UsingGet())
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, fixture));
+
+    /// <summary>Answers the first <c>GET /me</c> with a 429, later ones as before.</summary>
+    public void RateLimitFirstMe(string retryAfter) =>
+        server.Given(Request.Create().WithPath(MePath).UsingGet())
+            .InScenario("me rate limited once")
+            .WillSetStateTo("recovered")
+            .AtPriority(OverridePriority)
+            .RespondWith(RateLimitResponse(retryAfter, null));
+
+    public static IReadOnlyDictionary<string, string> FormFields(IRequestMessage request) =>
+        HttpUtility.ParseQueryString(request.Body ?? "").AllKeys
+            .Select(key => (key!, HttpUtility.ParseQueryString(request.Body!)[key]!))
+            .ToDictionary(field => field.Item1, field => field.Item2);
+
     public static string? QueryValue(IRequestMessage request, string name) =>
         HttpUtility.ParseQueryString(new Uri(request.AbsoluteUrl).Query)[name];
 
@@ -156,6 +203,9 @@ internal sealed class SpotifyApiFake : IDisposable
         server.Stop();
         server.Dispose();
     }
+
+    private static IRequestBuilder CodeExchangeRequest() =>
+        Request.Create().WithPath(TokenPath).UsingPost().WithBody(new WildcardMatcher("*grant_type=authorization_code*"));
 
     private static IResponseBuilder RateLimitResponse(string? retryAfter, string? fixture)
     {

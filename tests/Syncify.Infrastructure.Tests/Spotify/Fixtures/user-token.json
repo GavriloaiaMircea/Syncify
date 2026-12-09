@@ -1,0 +1,7 @@
+{
+  "access_token": "fake-user-access-token",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "fake-user-refresh-token",
+  "scope": "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public"
+}
