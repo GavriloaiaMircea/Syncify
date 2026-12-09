@@ -5,6 +5,8 @@ using Syncify.Application.Spotify;
 using Syncify.Domain.Spotify;
 using Syncify.Infrastructure.Persistence;
 
+using Syncify.TestSupport;
+
 namespace Syncify.Infrastructure.Tests.Persistence;
 
 [Collection(PostgresCollection.Name)]

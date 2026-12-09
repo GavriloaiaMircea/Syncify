@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Options;
 using Syncify.Application.Spotify;
@@ -10,8 +9,6 @@ internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> op
 {
     // The most Spotify accepts for apps in development mode; larger values fail with "Invalid limit".
     private const string PageSize = "10";
-
-    private const int MaxRateLimitRetries = 3;
 
     public async Task<SpotifySearchResult> SearchTracksAsync(string query, CancellationToken cancellationToken)
     {
@@ -27,43 +24,31 @@ internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> op
             url += $"&market={market}";
         }
 
-        for (var attempt = 0; ; attempt++)
+        var (sent, retryAfter) = await SpotifyRateLimitRetries.SendAsync(
+            http, () => new HttpRequestMessage(HttpMethod.Get, url), settings, timeProvider, cancellationToken);
+        if (sent is null)
         {
-            using var response = await http.GetAsync(url, cancellationToken);
-
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            {
-                var retryAfter = SpotifyRetryAfter.Read(response, timeProvider.GetUtcNow());
-
-                // Spotify asks never to retry a quota error automatically, however short its Retry-After.
-                var error = await SpotifyErrorBody.ReadAsync(response, cancellationToken);
-                if (error is { IsQuotaExceeded: true } || attempt == MaxRateLimitRetries || retryAfter > settings.MaxRateLimitWait)
-                {
-                    return SpotifySearchResult.RateLimited(retryAfter);
-                }
-
-                // SpotifyRateLimitHandler holds the retry, and every other request, until Retry-After has passed.
-                continue;
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                var message = (await SpotifyErrorBody.ReadAsync(response, cancellationToken))?.Message;
-                throw new HttpRequestException(
-                    $"Spotify search failed with {(int)response.StatusCode} ({message ?? "no message"}).",
-                    inner: null,
-                    response.StatusCode);
-            }
-
-            var body = await response.Content.ReadFromJsonAsync<SearchResponse>(cancellationToken)
-                ?? throw new InvalidOperationException("Spotify search returned an empty body.");
-
-            // With a market, tracks that are not licensed there still come back, marked unplayable.
-            return SpotifySearchResult.Success(body.Tracks.Items
-                .Where(track => track.IsPlayable != false)
-                .Select(ToTrack)
-                .ToList());
+            return SpotifySearchResult.RateLimited(retryAfter);
         }
+
+        using var response = sent;
+        if (!response.IsSuccessStatusCode)
+        {
+            var message = (await SpotifyErrorBody.ReadAsync(response, cancellationToken))?.Message;
+            throw new HttpRequestException(
+                $"Spotify search failed with {(int)response.StatusCode} ({message ?? "no message"}).",
+                inner: null,
+                response.StatusCode);
+        }
+
+        var body = await response.Content.ReadFromJsonAsync<SearchResponse>(cancellationToken)
+            ?? throw new InvalidOperationException("Spotify search returned an empty body.");
+
+        // With a market, tracks that are not licensed there still come back, marked unplayable.
+        return SpotifySearchResult.Success(body.Tracks.Items
+            .Where(track => track.IsPlayable != false)
+            .Select(ToTrack)
+            .ToList());
     }
 
     private static SpotifyTrack ToTrack(TrackObject track) => new(

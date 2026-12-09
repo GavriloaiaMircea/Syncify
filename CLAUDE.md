@@ -8,7 +8,7 @@ Personal portfolio project: import YouTube playlists into Spotify and keep them 
 - `src/Syncify.Application` — use cases and the interfaces they need (`IYouTubeClient`, `ISpotifyClient`, repositories). References Domain only.
 - `src/Syncify.Infrastructure` — EF Core/Postgres, Spotify and YouTube HTTP clients, background jobs. Implements Application interfaces.
 - `src/Syncify.Api` — composition root and minimal-API endpoints. Endpoints only validate input and call a use case; no business logic.
-- `tests/Syncify.<Project>.Tests` — one test project per source project.
+- `tests/Syncify.<Project>.Tests` — one test project per source project. `tests/Syncify.TestSupport` holds helpers shared between them (the Postgres container fixture); it has no tests.
 - `web/` — Next.js 16 + Tailwind 4 dashboard.
 
 ## Commands

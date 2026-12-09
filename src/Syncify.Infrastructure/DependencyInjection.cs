@@ -8,6 +8,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
 using Syncify.Application.Spotify;
+using Syncify.Application.Spotify.Login;
 using Syncify.Application.YouTube;
 using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
@@ -86,13 +87,25 @@ public static class DependencyInjection
             // reuse the token instead of asking for one each time. Its rare 5xx retries go unpaced.
             .AddHttpMessageHandler<SpotifyRateLimitHandler>()
             .AddHttpMessageHandler<SpotifyAppAuthenticationHandler>()
-            .AddStandardResilienceHandler(options =>
-            {
-                // SpotifyClient handles 429 itself: it waits out a short Retry-After and reports a long one as a
-                // result. Retrying here would sleep through long waits, and counting 429s would open the breaker.
-                options.Retry.ShouldHandle = args => ValueTask.FromResult(IsTransientExceptRateLimit(args.Outcome));
-                options.CircuitBreaker.ShouldHandle = args => ValueTask.FromResult(IsTransientExceptRateLimit(args.Outcome));
-            });
+            .AddStandardResilienceHandler(LeaveRateLimitsToTheClient);
+
+        services.AddSingleton<SpotifyUserAccessToken>();
+        services.AddSingleton<ISpotifyUserAccessToken>(provider => provider.GetRequiredService<SpotifyUserAccessToken>());
+        services.AddTransient<ISpotifyLoginClient, SpotifyLoginClient>();
+
+        // Same pipeline as the search client, minus the app token: these requests carry the user's token.
+        services.AddHttpClient(SpotifyLoginClient.UserApiHttpClientName, (provider, http) =>
+            http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.ApiBaseAddress)
+            .AddHttpMessageHandler<SpotifyRateLimitHandler>()
+            .AddStandardResilienceHandler(LeaveRateLimitsToTheClient);
+    }
+
+    // The clients handle 429 themselves: they wait out a short Retry-After and report a long one as a result. Retrying
+    // here would sleep through long waits, and counting 429s would open the breaker.
+    private static void LeaveRateLimitsToTheClient(HttpStandardResilienceOptions options)
+    {
+        options.Retry.ShouldHandle = args => ValueTask.FromResult(IsTransientExceptRateLimit(args.Outcome));
+        options.CircuitBreaker.ShouldHandle = args => ValueTask.FromResult(IsTransientExceptRateLimit(args.Outcome));
     }
 
     private static bool IsTransientExceptRateLimit(Outcome<HttpResponseMessage> outcome) =>

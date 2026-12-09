@@ -18,3 +18,14 @@ GET {{Syncify.Api_HostAddress}}/dev/preview?link=PLOp8kZQdZGQs
 Accept: application/json
 
 ###
+
+# Spotify login. Open /auth/spotify/login in a browser rather than here: it redirects to Spotify's consent page,
+# which then returns to /auth/spotify/callback and on to the dashboard (Web:BaseUrl) with ?spotify=connected.
+GET {{Syncify.Api_HostAddress}}/auth/spotify/status
+Accept: application/json
+
+###
+
+DELETE {{Syncify.Api_HostAddress}}/auth/spotify
+
+###
