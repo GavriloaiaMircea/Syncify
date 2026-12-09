@@ -9,7 +9,7 @@ namespace Syncify.Infrastructure.Spotify;
 /// Gets app tokens with the client-credentials flow, which is enough for catalog search and needs no user login.
 /// A singleton, so all Spotify requests share one token until shortly before it expires.
 /// </summary>
-internal sealed class SpotifyTokenProvider(IHttpClientFactory httpClientFactory, IOptions<SpotifyOptions> options, TimeProvider timeProvider)
+internal sealed class SpotifyAppTokenProvider(IHttpClientFactory httpClientFactory, IOptions<SpotifyOptions> options, TimeProvider timeProvider)
     : IDisposable
 {
     public const string HttpClientName = "SpotifyAccounts";

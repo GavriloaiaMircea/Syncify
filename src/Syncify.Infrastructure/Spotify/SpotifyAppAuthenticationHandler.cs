@@ -4,9 +4,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Syncify.Infrastructure.Spotify;
 
-internal sealed partial class SpotifyAuthenticationHandler(
-    SpotifyTokenProvider tokens,
-    ILogger<SpotifyAuthenticationHandler> logger) : DelegatingHandler
+internal sealed partial class SpotifyAppAuthenticationHandler(
+    SpotifyAppTokenProvider tokens,
+    ILogger<SpotifyAppAuthenticationHandler> logger) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

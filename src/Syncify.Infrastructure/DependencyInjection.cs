@@ -71,12 +71,12 @@ public static class DependencyInjection
             .BindConfiguration(SpotifyOptions.SectionName)
             .ValidateDataAnnotations();
 
-        services.AddSingleton<SpotifyTokenProvider>();
+        services.AddSingleton<SpotifyAppTokenProvider>();
         services.AddSingleton<SpotifyRequestGate>();
         services.AddTransient<SpotifyRateLimitHandler>();
-        services.AddTransient<SpotifyAuthenticationHandler>();
+        services.AddTransient<SpotifyAppAuthenticationHandler>();
 
-        services.AddHttpClient(SpotifyTokenProvider.HttpClientName, (provider, http) =>
+        services.AddHttpClient(SpotifyAppTokenProvider.HttpClientName, (provider, http) =>
             http.BaseAddress = provider.GetRequiredService<IOptions<SpotifyOptions>>().Value.AccountsBaseAddress)
             .AddStandardResilienceHandler();
 
@@ -85,7 +85,7 @@ public static class DependencyInjection
             // Both outside the resilience handler: its attempt timeout would cut a rate-limit wait short, and retries
             // reuse the token instead of asking for one each time. Its rare 5xx retries go unpaced.
             .AddHttpMessageHandler<SpotifyRateLimitHandler>()
-            .AddHttpMessageHandler<SpotifyAuthenticationHandler>()
+            .AddHttpMessageHandler<SpotifyAppAuthenticationHandler>()
             .AddStandardResilienceHandler(options =>
             {
                 // SpotifyClient handles 429 itself: it waits out a short Retry-After and reports a long one as a

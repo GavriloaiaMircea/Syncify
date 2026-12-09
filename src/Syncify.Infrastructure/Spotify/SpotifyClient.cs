@@ -5,7 +5,7 @@ using Syncify.Application.Spotify;
 
 namespace Syncify.Infrastructure.Spotify;
 
-/// <summary>Searches the Spotify Web API. <see cref="SpotifyAuthenticationHandler"/> adds the app token.</summary>
+/// <summary>Searches the Spotify Web API. <see cref="SpotifyAppAuthenticationHandler"/> adds the app token.</summary>
 internal sealed class SpotifyClient(HttpClient http, IOptions<SpotifyOptions> options, TimeProvider timeProvider) : ISpotifyClient
 {
     // The most Spotify accepts for apps in development mode; larger values fail with "Invalid limit".
