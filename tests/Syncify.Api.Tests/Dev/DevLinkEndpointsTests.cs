@@ -16,7 +16,7 @@ namespace Syncify.Api.Tests.Dev;
 
 /// <summary>
 /// The dev link and sync endpoints on the real app and database. Spotify's playlist API is the WireMock fake with
-/// recorded responses; YouTube and the catalog search are stubbed, since their clients have their own tests.
+/// fixture responses; YouTube and the catalog search are stubbed, since their clients have their own tests.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class DevLinkEndpointsTests(PostgresFixture postgres) : IAsyncLifetime
@@ -24,8 +24,8 @@ public sealed class DevLinkEndpointsTests(PostgresFixture postgres) : IAsyncLife
     private const string ListId = "PLOp8kZQdZGQs";
     private const string NewTrackId = "1newTrackNotInThePlaylist";
 
-    // Already in the recorded playlist items (Playlists/items.json).
-    private const string ExistingTrackId = "5Cmg8c4WWohkaXwIYGL20n";
+    // Already in the playlist items fixture (Playlists/items.json).
+    private const string ExistingTrackId = "fakeTrack0000000000001";
 
     private readonly SpotifyFake spotify = new();
     private readonly StubYouTube youTube = new();

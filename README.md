@@ -15,8 +15,8 @@ src/
 tests/
   Syncify.Domain.Tests           Title parsing and matching rules
   Syncify.Application.Tests      Use cases, with fake Spotify and YouTube clients
-  Syncify.Infrastructure.Tests   HTTP clients against WireMock fakes of recorded API responses; persistence
-                                 against real Postgres in Docker (Testcontainers)
+  Syncify.Infrastructure.Tests   HTTP clients against WireMock fakes (recorded YouTube responses, synthetic
+                                 Spotify responses); persistence against real Postgres in Docker (Testcontainers)
   Syncify.Api.Tests              HTTP endpoints through the real app, against Testcontainers Postgres and a WireMock
                                  Spotify
   Syncify.TestSupport            Helpers shared by the test projects (the Postgres container fixture)
@@ -66,7 +66,11 @@ dotnet user-secrets set "Spotify:ClientId" "<value>" --project src/Syncify.Api
 1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), open the app and add the redirect URI `http://127.0.0.1:5050/auth/spotify/callback` exactly (Spotify rejects `localhost`).
 2. Set `Spotify:ClientId` and `Spotify:ClientSecret` in user secrets (see above). The login itself uses PKCE and sends no secret; catalog search still needs it.
 3. Start Postgres and the API, then open `http://127.0.0.1:5050/auth/spotify/login` in a browser and approve the app. Spotify returns to the API, which redirects to the dashboard with `?spotify=connected`, `denied` or `error`.
-4. Check `http://127.0.0.1:5050/auth/spotify/status`. `reconnectSoon` turns true 14 days before the login expires: Spotify refresh tokens last 180 days and refreshing does not extend them, so log in again then. `DELETE /auth/spotify` disconnects and deletes the stored account.
+4. Check `http://127.0.0.1:5050/auth/spotify/status`. `reconnectSoon` turns true 14 days before the login expires: Spotify refresh tokens last 180 days and refreshing does not extend them, so log in again then. `DELETE /auth/spotify` disconnects and deletes the stored account and all sync data.
+
+## Privacy
+
+[PRIVACY.md](PRIVACY.md) says what Syncify stores, where, and how to delete it.
 
 ## Roadmap
 

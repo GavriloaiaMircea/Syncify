@@ -7,7 +7,7 @@ namespace Syncify.Api.Tests.Spotify;
 
 /// <summary>
 /// A WireMock Spotify that answers the login's code exchange, <c>GET /me</c> and the playlist calls (create, read, add)
-/// with recorded responses.
+/// with the synthetic fixture responses.
 /// </summary>
 internal sealed class SpotifyFake : IDisposable
 {
@@ -16,7 +16,7 @@ internal sealed class SpotifyFake : IDisposable
     public const string MePath = "/v1/me";
     public const string CreatePlaylistPath = "/v1/me/playlists";
 
-    /// <summary>The playlist ID in the recorded create response.</summary>
+    /// <summary>The playlist ID in the create response fixture.</summary>
     public const string PlaylistId = "fakePlaylistId00000001";
 
     public const string PlaylistItemsPath = $"/v1/playlists/{PlaylistId}/items";
