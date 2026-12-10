@@ -49,6 +49,7 @@ public sealed class SyncifyDbContext(DbContextOptions<SyncifyDbContext> options)
             link.Property(l => l.LastRunNotFound).HasColumnName("last_run_not_found");
             link.Property(l => l.LastRunUnavailable).HasColumnName("last_run_unavailable");
             link.Property(l => l.LastRunStillToSearch).HasColumnName("last_run_still_to_search");
+            link.Property(l => l.RetryNotBefore).HasColumnName("retry_not_before");
 
             // Linking the same YouTube playlist twice returns the existing link; the index makes a second row impossible.
             link.HasIndex(l => l.YouTubePlaylistId).IsUnique().HasDatabaseName("ux_playlist_links_youtube_playlist_id");

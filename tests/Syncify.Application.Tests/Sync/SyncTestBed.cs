@@ -39,6 +39,8 @@ internal sealed class SyncTestBed : IDisposable
 
     public SyncLeases Leases { get; } = new();
 
+    public SyncQueue Queue { get; } = new();
+
     public PlaylistLinkService LinkService() => new(YouTube, Playlists, Store, Leases, Time);
 
     public PlaylistSyncService SyncService() => new(
@@ -50,7 +52,13 @@ internal sealed class SyncTestBed : IDisposable
         Leases,
         Time);
 
-    public SpotifyConnectionService ConnectionService() => new(StoredConnection(), Store, Leases, Time);
+    public SpotifyConnectionService ConnectionService() => new(StoredConnection(), Store, Leases, Queue, Time);
+
+    public PlaylistSyncJob SyncJob() => new(SyncService(), Store, Time, NullLogger<PlaylistSyncJob>.Instance);
+
+    public SyncNowService SyncNowService() => new(Store, StoredConnection(), Queue, Time);
+
+    public PlaylistUnlinkService UnlinkService() => new(Store, Queue, Leases);
 
     public async Task<PlaylistLink> LinkAsync()
     {

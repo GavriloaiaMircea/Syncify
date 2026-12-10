@@ -17,6 +17,7 @@ public sealed class SpotifyConnectionServiceTests
     private readonly FakeSpotifyConnectionStore store = new();
     private readonly FakePlaylistSyncStore syncStore = new();
     private readonly SyncLeases leases = new();
+    private readonly SyncQueue queue = new();
     private readonly SpotifyUserAccessToken accessToken;
 
     public SpotifyConnectionServiceTests() => accessToken = new SpotifyUserAccessToken(time);
@@ -145,6 +146,21 @@ public sealed class SpotifyConnectionServiceTests
     }
 
     [Fact]
+    public async Task DisconnectAsync_SyncsQueued_DropsThem()
+    {
+        store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        queue.TryEnqueue(first);
+        queue.TryEnqueue(second);
+
+        await Service().DisconnectAsync(CancellationToken.None);
+
+        queue.GetState(first).ShouldBe(SyncJobState.Idle);
+        queue.GetState(second).ShouldBe(SyncJobState.Idle);
+    }
+
+    [Fact]
     public async Task GetStatusAsync_StoredTokenCannotBeDecrypted_KeepsTheSyncData()
     {
         store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
@@ -158,5 +174,5 @@ public sealed class SpotifyConnectionServiceTests
     }
 
     private SpotifyConnectionService Service() =>
-        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance), syncStore, leases, time);
+        new(new SpotifyStoredConnection(store, accessToken, NullLogger<SpotifyStoredConnection>.Instance), syncStore, leases, queue, time);
 }

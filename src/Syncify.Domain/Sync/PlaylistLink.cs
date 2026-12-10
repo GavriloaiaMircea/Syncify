@@ -16,7 +16,8 @@ public sealed class PlaylistLink
         string spotifyPlaylistId,
         DateTimeOffset createdAt,
         HashSet<string> syncedVideoIds,
-        SyncRunSummary? lastRun)
+        SyncRunSummary? lastRun,
+        DateTimeOffset? retryNotBefore)
     {
         Id = id;
         YouTubePlaylistId = youTubePlaylistId;
@@ -24,6 +25,7 @@ public sealed class PlaylistLink
         CreatedAt = createdAt;
         this.syncedVideoIds = syncedVideoIds;
         LastRun = lastRun;
+        RetryNotBefore = retryNotBefore;
     }
 
     public Guid Id { get; }
@@ -41,6 +43,11 @@ public sealed class PlaylistLink
 
     public SyncRunSummary? LastRun { get; private set; }
 
+    /// <summary>Set when Spotify rate limited the last run: until then "Sync now" is refused.</summary>
+    public DateTimeOffset? RetryNotBefore { get; }
+
+    public bool MayRunAt(DateTimeOffset now) => RetryNotBefore is not { } notBefore || now >= notBefore;
+
     public static PlaylistLink Create(YouTubePlaylistId youTubePlaylistId, string spotifyPlaylistId, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -55,7 +62,8 @@ public sealed class PlaylistLink
         string spotifyPlaylistId,
         DateTimeOffset createdAt,
         IEnumerable<string> syncedVideoIds,
-        SyncRunSummary? lastRun)
+        SyncRunSummary? lastRun,
+        DateTimeOffset? retryNotBefore = null)
     {
         ArgumentNullException.ThrowIfNull(youTubePlaylistId);
         ArgumentException.ThrowIfNullOrWhiteSpace(spotifyPlaylistId);
@@ -67,7 +75,8 @@ public sealed class PlaylistLink
             spotifyPlaylistId,
             createdAt.ToUniversalTime(),
             syncedVideoIds.ToHashSet(StringComparer.Ordinal),
-            lastRun);
+            lastRun,
+            retryNotBefore?.ToUniversalTime());
     }
 
     /// <summary>

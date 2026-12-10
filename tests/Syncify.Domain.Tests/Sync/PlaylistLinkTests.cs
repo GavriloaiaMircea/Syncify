@@ -106,4 +106,28 @@ public sealed class PlaylistLinkTests
             .ToDictionary(match => match.VideoId, StringComparer.Ordinal);
 
     private static string[] Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    // retryInMinutes: when the link may run again, relative to now; null for never rate limited.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void MayRunAt_RetryNotBefore_AllowsARunOnlyFromThatTimeOn(int? retryInMinutes, bool expected)
+    {
+        DateTimeOffset? retryNotBefore = retryInMinutes is { } minutes ? Now.AddMinutes(minutes) : null;
+        var link = PlaylistLink.Restore(Guid.NewGuid(), PlaylistId, "spotifyPlaylist", Now, [], null, retryNotBefore);
+
+        link.MayRunAt(Now).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Restore_RetryNotBeforeWithOffset_IsKeptInUtc()
+    {
+        var link = PlaylistLink.Restore(
+            Guid.NewGuid(), PlaylistId, "spotifyPlaylist", Now, [], null, new DateTimeOffset(2026, 12, 10, 14, 0, 0, TimeSpan.FromHours(2)));
+
+        link.RetryNotBefore.ShouldBe(Now);
+        link.RetryNotBefore!.Value.Offset.ShouldBe(TimeSpan.Zero);
+    }
 }

@@ -14,6 +14,9 @@ internal sealed class FakeYouTubeClient(YouTubePlaylistResult result) : IYouTube
 
     public int Reads => Volatile.Read(ref reads);
 
+    /// <summary>When set, every read throws it, as a bug or a broken network would.</summary>
+    public Exception? Throws { get; set; }
+
     /// <summary>
     /// Holds every later read open until the returned release is called, and signals when one has arrived, so a test
     /// can act while a read is in flight.
@@ -33,6 +36,11 @@ internal sealed class FakeYouTubeClient(YouTubePlaylistResult result) : IYouTube
         {
             reached.TrySetResult();
             await release.Task.WaitAsync(cancellationToken);
+        }
+
+        if (Throws is { } exception)
+        {
+            throw exception;
         }
 
         return Result;

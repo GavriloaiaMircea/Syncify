@@ -15,6 +15,8 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
 
     public Dictionary<Guid, SyncRunSummary> LastRuns { get; } = [];
 
+    public Dictionary<Guid, DateTimeOffset?> RetryNotBefore { get; } = [];
+
     public Dictionary<string, VideoMatch> Matches { get; } = new(StringComparer.Ordinal);
 
     public int DeleteAllCalls { get; private set; }
@@ -36,6 +38,15 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
         {
             var id = Links.Where(link => link.Value.YouTube == youTubePlaylistId).Select(link => (Guid?)link.Key).FirstOrDefault();
             return Task.FromResult(id is { } found ? Read(found) : null);
+        }
+    }
+
+    public Task<IReadOnlyList<PlaylistLink>> ListLinksAsync(CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            IReadOnlyList<PlaylistLink> links = [.. Links.OrderBy(link => link.Value.CreatedAt).Select(link => Read(link.Key))];
+            return Task.FromResult(links);
         }
     }
 
@@ -75,6 +86,19 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
         return Task.CompletedTask;
     }
 
+    public Task SaveRetryNotBeforeAsync(Guid linkId, DateTimeOffset? retryNotBefore, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            if (Links.ContainsKey(linkId))
+            {
+                RetryNotBefore[linkId] = retryNotBefore;
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyDictionary<string, VideoMatch>> GetMatchesAsync(IReadOnlyCollection<string> videoIds, CancellationToken cancellationToken)
     {
         lock (gate)
@@ -96,6 +120,28 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
         return Task.CompletedTask;
     }
 
+    public Task<bool> DeleteLinkAsync(Guid linkId, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            if (!Links.Remove(linkId))
+            {
+                return Task.FromResult(false);
+            }
+
+            SyncedVideos.Remove(linkId);
+            LastRuns.Remove(linkId);
+            RetryNotBefore.Remove(linkId);
+            var stillSynced = SyncedVideos.Values.SelectMany(videos => videos).ToHashSet(StringComparer.Ordinal);
+            foreach (var orphan in Matches.Values.Where(match => match.SpotifyTrackId is not null && !stillSynced.Contains(match.VideoId)).ToList())
+            {
+                Matches.Remove(orphan.VideoId);
+            }
+
+            return Task.FromResult(true);
+        }
+    }
+
     public Task DeleteAllAsync(CancellationToken cancellationToken)
     {
         BeforeDeleteAll?.Invoke();
@@ -104,6 +150,7 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
             Links.Clear();
             SyncedVideos.Clear();
             LastRuns.Clear();
+            RetryNotBefore.Clear();
             Matches.Clear();
             DeleteAllCalls++;
         }
@@ -114,6 +161,7 @@ internal sealed class FakePlaylistSyncStore : IPlaylistSyncStore
     private PlaylistLink Read(Guid id)
     {
         var (youTube, spotify, createdAt) = Links[id];
-        return PlaylistLink.Restore(id, youTube, spotify, createdAt, SyncedVideos[id], LastRuns.GetValueOrDefault(id));
+        return PlaylistLink.Restore(
+            id, youTube, spotify, createdAt, SyncedVideos[id], LastRuns.GetValueOrDefault(id), RetryNotBefore.GetValueOrDefault(id));
     }
 }

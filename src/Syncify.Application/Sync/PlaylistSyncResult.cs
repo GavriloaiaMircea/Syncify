@@ -28,7 +28,7 @@ public sealed record PlaylistSyncResult
 
     public static PlaylistSyncResult AlreadyRunning { get; } = new(PlaylistSyncStatus.AlreadyRunning, null, null, null);
 
-    /// <summary>A disconnect stopped the run or came first; the link and its data are deleted.</summary>
+    /// <summary>A disconnect or an unlink stopped the run or came first; the link and its data are deleted.</summary>
     public static PlaylistSyncResult Disconnected { get; } = new(PlaylistSyncStatus.NotConnected, null, null, null);
 
     public static PlaylistSyncResult Ran(SyncRunSummary summary, TimeSpan? retryAfter = null, YouTubeError? youTubeError = null)

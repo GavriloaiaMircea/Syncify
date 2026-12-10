@@ -15,6 +15,8 @@ public sealed partial record YouTubePlaylistId
 
     public string Value { get; }
 
+    public Uri Url => new($"https://www.youtube.com/playlist?list={Value}");
+
     public static bool TryParse([NotNullWhen(true)] string? input, [NotNullWhen(true)] out YouTubePlaylistId? playlistId)
     {
         playlistId = null;

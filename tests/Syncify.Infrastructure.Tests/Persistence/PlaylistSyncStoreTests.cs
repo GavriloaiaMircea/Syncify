@@ -196,6 +196,83 @@ public sealed class PlaylistSyncStoreTests(PostgresFixture postgres) : IAsyncLif
         (await CountRowsAsync("video_matches")).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task SaveRetryNotBeforeAsync_SetThenCleared_RoundTrips()
+    {
+        var link = await AddLinkAsync();
+        var retryNotBefore = new DateTimeOffset(2026, 12, 11, 14, 0, 0, TimeSpan.FromHours(2));
+
+        await UseStoreAsync(store => store.SaveRetryNotBeforeAsync(link.Id, retryNotBefore, CancellationToken.None));
+        var set = await UseStoreAsync(store => store.GetLinkAsync(link.Id, CancellationToken.None));
+        await UseStoreAsync(store => store.SaveRetryNotBeforeAsync(link.Id, null, CancellationToken.None));
+        var cleared = await UseStoreAsync(store => store.GetLinkAsync(link.Id, CancellationToken.None));
+
+        set!.RetryNotBefore.ShouldBe(retryNotBefore);
+        set.RetryNotBefore!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        cleared!.RetryNotBefore.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ListLinksAsync_TwoLinks_ReturnsBothOldestFirst()
+    {
+        var first = await AddLinkAsync();
+        time.Advance(TimeSpan.FromMinutes(1));
+        var second = PlaylistLink.Create(Parse("PLsecondPlaylist01"), "spotifyPlaylist2", time);
+        await UseStoreAsync(store => store.AddLinkAsync(second, CancellationToken.None));
+        await UseStoreAsync(store => store.AddSyncedVideosAsync(second.Id, ["v1"], Now, CancellationToken.None));
+
+        var links = await UseStoreAsync(store => store.ListLinksAsync(CancellationToken.None));
+
+        links.Select(link => link.Id).ShouldBe([first.Id, second.Id]);
+        links[1].SyncedVideoIds.ShouldBe(["v1"]);
+    }
+
+    [Fact]
+    public async Task DeleteLinkAsync_SharedAndUnsharedMatches_DeletesOnlyTrackIdsNoRemainingLinkHasSynced()
+    {
+        var removed = await AddLinkAsync();
+        var remaining = PlaylistLink.Create(Parse("PLsecondPlaylist01"), "spotifyPlaylist2", time);
+        await UseStoreAsync(store => store.AddLinkAsync(remaining, CancellationToken.None));
+
+        // only: synced by the removed link alone. shared: synced by both. pending: matched, not synced by anyone yet.
+        await UseStoreAsync(store => store.AddSyncedVideosAsync(removed.Id, ["only", "shared", "notFound", "review"], Now, CancellationToken.None));
+        await UseStoreAsync(store => store.AddSyncedVideosAsync(remaining.Id, ["shared"], Now, CancellationToken.None));
+        VideoMatch[] matches =
+        [
+            VideoMatch.Matched("only", "fakeTrack0000000000001", Now),
+            VideoMatch.Matched("shared", "fakeTrack0000000000002", Now),
+            VideoMatch.Matched("pending", "fakeTrack0000000000003", Now),
+            VideoMatch.NotFound("notFound", Now),
+            VideoMatch.NeedsReview("review", Now),
+        ];
+        foreach (var match in matches)
+        {
+            await UseStoreAsync(store => store.AddMatchAsync(match, CancellationToken.None));
+        }
+
+        var deleted = await UseStoreAsync(store => store.DeleteLinkAsync(removed.Id, CancellationToken.None));
+
+        deleted.ShouldBeTrue();
+        (await UseStoreAsync(store => store.GetLinkAsync(removed.Id, CancellationToken.None))).ShouldBeNull();
+        (await CountRowsAsync($"playlist_link_videos WHERE link_id = '{removed.Id}'")).ShouldBe(0);
+        (await UseStoreAsync(store => store.GetLinkAsync(remaining.Id, CancellationToken.None)))!.SyncedVideoIds.ShouldBe(["shared"]);
+        var left = await UseStoreAsync(store => store.GetMatchesAsync(["only", "shared", "pending", "notFound", "review"], CancellationToken.None));
+        left.Keys.ShouldBe(["shared", "notFound", "review"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task DeleteLinkAsync_UnknownLink_ReturnsFalseAndDeletesNothing()
+    {
+        await StoreSyncDataAsync();
+        await UseStoreAsync(store => store.AddMatchAsync(VideoMatch.Matched("unsynced", "fakeTrack0000000000009", Now), CancellationToken.None));
+
+        var deleted = await UseStoreAsync(store => store.DeleteLinkAsync(Guid.NewGuid(), CancellationToken.None));
+
+        deleted.ShouldBeFalse();
+        (await CountRowsAsync("playlist_links")).ShouldBe(1);
+        (await CountRowsAsync("video_matches")).ShouldBe(3);
+    }
+
     private async Task StoreSyncDataAsync()
     {
         var link = await AddLinkAsync();

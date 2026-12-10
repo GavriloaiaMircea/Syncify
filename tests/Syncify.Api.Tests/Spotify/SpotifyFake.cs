@@ -53,6 +53,21 @@ internal sealed class SpotifyFake : IDisposable
             .WithHeader("Content-Type", "application/json; charset=utf-8")
             .WithBody("""{"error":{"status":404,"message":"Resource not found"}}"""));
 
+    /// <summary>Answers playlist creation with 403, as Spotify does for an account that may not use the app.</summary>
+    public void ForbidPlaylistCreation() =>
+        server.Given(Request.Create().WithPath(CreatePlaylistPath).UsingPost()).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(403)
+            .WithHeader("Content-Type", "application/json; charset=utf-8")
+            .WithBody("""{"error":{"status":403,"message":"Forbidden"}}"""));
+
+    /// <summary>Answers playlist creation with a quota 429 that asks to wait a day; the client never retries those.</summary>
+    public void RateLimitPlaylistCreation() =>
+        server.Given(Request.Create().WithPath(CreatePlaylistPath).UsingPost()).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(429)
+            .WithHeader("Content-Type", "application/json; charset=utf-8")
+            .WithHeader("Retry-After", "86400")
+            .WithBody(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Spotify", "Fixtures", "Errors", "quota-exceeded.json"))));
+
     /// <summary>
     /// Holds every code exchange open until the returned release is called, and signals when one has arrived, so a
     /// test can act while the exchange is in flight.

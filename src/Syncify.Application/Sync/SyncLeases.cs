@@ -63,6 +63,38 @@ public sealed class SyncLeases
     }
 
     /// <summary>
+    /// Takes the lease for <paramref name="key"/>, stopping the job that holds it and waiting for it to let go. Null
+    /// when a disconnect is under way.
+    /// </summary>
+    public async Task<SyncLease?> TakeOverAsync(string key, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            SyncLease holder;
+            lock (gate)
+            {
+                if (blocks > 0)
+                {
+                    return null;
+                }
+
+                if (!held.TryGetValue(key, out var current))
+                {
+                    var lease = new SyncLease(key, cancellationToken, Release);
+                    held[key] = lease;
+                    return lease;
+                }
+
+                holder = current;
+            }
+
+            // Outside the lock: cancelling runs the holder's callbacks, which may release it.
+            holder.Stop();
+            await holder.Released.WaitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Refuses new leases until the result is disposed, stops every job that holds one, and waits for them to let go.
     /// </summary>
     public async Task<IDisposable> BlockAsync(CancellationToken cancellationToken)

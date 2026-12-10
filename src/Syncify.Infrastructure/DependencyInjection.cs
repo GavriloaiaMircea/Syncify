@@ -14,6 +14,7 @@ using Syncify.Application.Sync;
 using Syncify.Application.YouTube;
 using Syncify.Infrastructure.Persistence;
 using Syncify.Infrastructure.Spotify;
+using Syncify.Infrastructure.Sync;
 using Syncify.Infrastructure.YouTube;
 
 namespace Syncify.Infrastructure;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         AddPersistence(services);
         AddYouTube(services);
         AddSpotify(services);
+        services.AddHostedService<SyncWorker>();
 
         return services;
     }
