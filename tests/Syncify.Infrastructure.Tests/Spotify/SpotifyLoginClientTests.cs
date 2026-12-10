@@ -176,7 +176,7 @@ public sealed class SpotifyLoginClientTests : IDisposable
     }
 
     [Fact]
-    public async Task RefreshAccessTokenAsync_RecordedResponseWithoutRotation_ReturnsTheTokenAndNoRefreshToken()
+    public async Task RefreshAccessTokenAsync_FixtureResponseWithoutRotation_ReturnsTheTokenAndNoRefreshToken()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.Zero));
 
@@ -191,7 +191,7 @@ public sealed class SpotifyLoginClientTests : IDisposable
     [Fact]
     public async Task RefreshAccessTokenAsync_ResponseWithANewRefreshToken_ReturnsIt()
     {
-        // The documented rotation response: the recorded refresh did not rotate.
+        // The documented rotation response: the refresh fixture does not rotate.
         api.RespondToRefreshWithJson(
             """{"access_token":"a","token_type":"Bearer","expires_in":3600,"scope":"playlist-modify-private","refresh_token":"rotated"}""");
 
@@ -271,7 +271,7 @@ public sealed class SpotifyLoginClientTests : IDisposable
     }
 
     [Fact]
-    public async Task GetCurrentUserAsync_RecordedResponse_ReturnsAccountIdAndDisplayName()
+    public async Task GetCurrentUserAsync_FixtureResponse_ReturnsAccountIdAndDisplayName()
     {
         var result = await Client().GetCurrentUserAsync(SpotifyApiFake.UserAccessToken, CancellationToken.None);
 

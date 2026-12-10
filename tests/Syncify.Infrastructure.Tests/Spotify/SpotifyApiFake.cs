@@ -12,7 +12,7 @@ using WireMock.Server;
 
 namespace Syncify.Infrastructure.Tests.Spotify;
 
-/// <summary>A WireMock stand-in for the Spotify accounts service and Web API that serves recorded responses from <c>Fixtures/</c>.</summary>
+/// <summary>A WireMock stand-in for the Spotify accounts service and Web API that serves the synthetic responses in <c>Fixtures/</c>.</summary>
 internal sealed class SpotifyApiFake : IDisposable
 {
     public const string ClientId = "test-client-id";

@@ -10,34 +10,35 @@ namespace Syncify.Infrastructure.Tests.Spotify;
 
 public sealed class SpotifyClientTests : IDisposable
 {
-    private const string Query = "leo de la izvoare daca dragostea era pe bani";
+    private const string Query = "test artist one fake song";
+    private const string FirstTrackId = "fakeTrack0000000000001";
 
     private readonly SpotifyApiFake api = new();
 
     public void Dispose() => api.Dispose();
 
     [Fact]
-    public async Task SearchTracksAsync_RecordedResponse_ReturnsTracksInSpotifyOrder()
+    public async Task SearchTracksAsync_FixtureResponse_ReturnsTracksInSpotifyOrder()
     {
         var result = await api.CreateClient().SearchTracksAsync(Query, CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
         result.Tracks.Count.ShouldBe(10);
         var first = result.Tracks[0];
-        first.Id.ShouldBe("5Cmg8c4WWohkaXwIYGL20n");
-        first.Name.ShouldBe("Dacă dragostea era pe bani");
-        first.Artists.ShouldBe(["Leo de la Izvoare", "Theo Rose"]);
-        first.Duration.ShouldBe(TimeSpan.FromMilliseconds(130063));
-        first.AlbumName.ShouldBe("Dacă dragostea era pe bani");
-        result.Tracks[1].Name.ShouldBe("Daca dragostea dispare");
+        first.Id.ShouldBe(FirstTrackId);
+        first.Name.ShouldBe("Fake Song");
+        first.Artists.ShouldBe(["Test Artist One", "Test Artist Two"]);
+        first.Duration.ShouldBe(TimeSpan.FromMilliseconds(187000));
+        first.AlbumName.ShouldBe("Fake Song");
+        result.Tracks[1].Name.ShouldBe("Fake Song Forever");
     }
 
     [Fact]
     public void SpotifyTrack_Uri_IsTheSpotifyTrackUri()
     {
-        var track = new SpotifyTrack("5Cmg8c4WWohkaXwIYGL20n", "Song", ["Artist"], TimeSpan.FromMinutes(3), "Album");
+        var track = new SpotifyTrack(FirstTrackId, "Song", ["Artist"], TimeSpan.FromMinutes(3), "Album");
 
-        track.Uri.ShouldBe("spotify:track:5Cmg8c4WWohkaXwIYGL20n");
+        track.Uri.ShouldBe("spotify:track:fakeTrack0000000000001");
     }
 
     [Fact]
@@ -45,11 +46,12 @@ public sealed class SpotifyClientTests : IDisposable
     {
         api.RespondToSearch("search-strict.json");
 
-        var result = await api.CreateClient().SearchTracksAsync("track:daca dragostea artist:leo de la izvoare", CancellationToken.None);
+        var result = await api.CreateClient().SearchTracksAsync("track:fake song artist:test artist one", CancellationToken.None);
 
-        result.Tracks!.ShouldHaveSingleItem().Id.ShouldBe("5Cmg8c4WWohkaXwIYGL20n");
+        // The fixture's second track is marked unplayable in the market and left out.
+        result.Tracks!.ShouldHaveSingleItem().Id.ShouldBe(FirstTrackId);
         var request = api.RequestsTo(SpotifyApiFake.SearchPath).ShouldHaveSingleItem();
-        SpotifyApiFake.QueryValue(request, "q").ShouldBe("track:daca dragostea artist:leo de la izvoare");
+        SpotifyApiFake.QueryValue(request, "q").ShouldBe("track:fake song artist:test artist one");
         SpotifyApiFake.QueryValue(request, "type").ShouldBe("track");
         SpotifyApiFake.QueryValue(request, "limit").ShouldBe("10");
     }
@@ -74,7 +76,7 @@ public sealed class SpotifyClientTests : IDisposable
         var result = await api.CreateClient(market: "RO").SearchTracksAsync(Query, CancellationToken.None);
 
         result.Tracks!.Count.ShouldBe(9);
-        result.Tracks.ShouldNotContain(track => track.Id == "5Cmg8c4WWohkaXwIYGL20n");
+        result.Tracks.ShouldNotContain(track => track.Id == FirstTrackId);
     }
 
     [Fact]
@@ -127,7 +129,7 @@ public sealed class SpotifyClientTests : IDisposable
     [Fact]
     public async Task SearchTracksAsync_TokenAboutToExpire_RequestsANewOne()
     {
-        // The recorded token lasts an hour and is renewed a minute early.
+        // The fixture token lasts an hour and is renewed a minute early.
         var time = new FakeTimeProvider();
         var client = api.CreateClient(timeProvider: time);
 

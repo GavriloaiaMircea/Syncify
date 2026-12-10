@@ -122,7 +122,7 @@ public sealed class PlaylistSyncStoreTests(PostgresFixture postgres) : IAsyncLif
     {
         VideoMatch[] matches =
         [
-            VideoMatch.Matched("v1", "4uLU6hMCjMI75M1A2tKUQC", Now),
+            VideoMatch.Matched("v1", "fakeTrack0000000000001", Now),
             VideoMatch.NeedsReview("v2", Now),
             VideoMatch.NotFound("v3", Now),
         ];

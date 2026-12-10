@@ -71,11 +71,11 @@ public sealed class PlaylistLinkTests
     [Fact]
     public void Create_Always_StartsEmptyWithATimeOrderedId()
     {
-        var link = PlaylistLink.Create(PlaylistId, "37i9dQZF1DXcBWIGoYBM5M", new FakeTimeProvider(Now));
+        var link = PlaylistLink.Create(PlaylistId, "fakePlaylistId00000002", new FakeTimeProvider(Now));
 
         link.Id.Version.ShouldBe(7);
         link.CreatedAt.ShouldBe(Now);
-        link.SpotifyPlaylistUrl.ShouldBe(new Uri("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"));
+        link.SpotifyPlaylistUrl.ShouldBe(new Uri("https://open.spotify.com/playlist/fakePlaylistId00000002"));
         link.SyncedVideoIds.ShouldBeEmpty();
         link.LastRun.ShouldBeNull();
     }

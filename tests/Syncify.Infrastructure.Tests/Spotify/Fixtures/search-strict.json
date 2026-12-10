@@ -1,106 +1,170 @@
 {
   "tracks": {
-    "href": "https://api.spotify.com/v1/search?offset=0&limit=10&query=track%3A%22Daca%20dragostea%20era%20pe%20bani%22%20artist%3A%22Leo%20de%20la%20Izvoare%22&type=track&market=RO",
+    "href": "https://api.spotify.com/v1/search?offset=0&limit=10&query=track%3Afake%20song%20artist%3Atest%20artist%20one&type=track&market=RO",
     "limit": 10,
     "next": null,
     "offset": 0,
     "previous": null,
-    "total": 1,
+    "total": 2,
     "items": [
       {
         "album": {
           "album_type": "single",
+          "total_tracks": 1,
+          "external_urls": {
+            "spotify": "https://open.spotify.com/album/fakeAlbum0000000000001"
+          },
+          "href": "https://api.spotify.com/v1/albums/fakeAlbum0000000000001",
+          "id": "fakeAlbum0000000000001",
+          "images": [],
+          "name": "Fake Song",
+          "release_date": "2026-01-01",
+          "release_date_precision": "day",
+          "type": "album",
+          "uri": "spotify:album:fakeAlbum0000000000001",
           "artists": [
             {
               "external_urls": {
-                "spotify": "https://open.spotify.com/artist/4GKftOQvdMcVHwDHqfnfos"
+                "spotify": "https://open.spotify.com/artist/fakeArtist000000000001"
               },
-              "href": "https://api.spotify.com/v1/artists/4GKftOQvdMcVHwDHqfnfos",
-              "id": "4GKftOQvdMcVHwDHqfnfos",
-              "name": "Leo de la Izvoare",
+              "href": "https://api.spotify.com/v1/artists/fakeArtist000000000001",
+              "id": "fakeArtist000000000001",
+              "name": "Test Artist One",
               "type": "artist",
-              "uri": "spotify:artist:4GKftOQvdMcVHwDHqfnfos"
+              "uri": "spotify:artist:fakeArtist000000000001"
             },
             {
               "external_urls": {
-                "spotify": "https://open.spotify.com/artist/264Be2Waq137vybMlFYCnu"
+                "spotify": "https://open.spotify.com/artist/fakeArtist000000000002"
               },
-              "href": "https://api.spotify.com/v1/artists/264Be2Waq137vybMlFYCnu",
-              "id": "264Be2Waq137vybMlFYCnu",
-              "name": "Theo Rose",
+              "href": "https://api.spotify.com/v1/artists/fakeArtist000000000002",
+              "id": "fakeArtist000000000002",
+              "name": "Test Artist Two",
               "type": "artist",
-              "uri": "spotify:artist:264Be2Waq137vybMlFYCnu"
+              "uri": "spotify:artist:fakeArtist000000000002"
             }
-          ],
-          "external_urls": {
-            "spotify": "https://open.spotify.com/album/6hJRyeeyMKH06OZd38Zvdb"
-          },
-          "href": "https://api.spotify.com/v1/albums/6hJRyeeyMKH06OZd38Zvdb",
-          "id": "6hJRyeeyMKH06OZd38Zvdb",
-          "images": [
-            {
-              "height": 640,
-              "width": 640,
-              "url": "https://i.scdn.co/image/ab67616d0000b273356f74ab41e6f2b0117bb43d"
-            },
-            {
-              "height": 300,
-              "width": 300,
-              "url": "https://i.scdn.co/image/ab67616d00001e02356f74ab41e6f2b0117bb43d"
-            },
-            {
-              "height": 64,
-              "width": 64,
-              "url": "https://i.scdn.co/image/ab67616d00004851356f74ab41e6f2b0117bb43d"
-            }
-          ],
-          "is_playable": true,
-          "name": "Dacă dragostea era pe bani",
-          "release_date": "2025-07-25",
-          "release_date_precision": "day",
-          "total_tracks": 1,
-          "type": "album",
-          "uri": "spotify:album:6hJRyeeyMKH06OZd38Zvdb"
+          ]
         },
         "artists": [
           {
             "external_urls": {
-              "spotify": "https://open.spotify.com/artist/4GKftOQvdMcVHwDHqfnfos"
+              "spotify": "https://open.spotify.com/artist/fakeArtist000000000001"
             },
-            "href": "https://api.spotify.com/v1/artists/4GKftOQvdMcVHwDHqfnfos",
-            "id": "4GKftOQvdMcVHwDHqfnfos",
-            "name": "Leo de la Izvoare",
+            "href": "https://api.spotify.com/v1/artists/fakeArtist000000000001",
+            "id": "fakeArtist000000000001",
+            "name": "Test Artist One",
             "type": "artist",
-            "uri": "spotify:artist:4GKftOQvdMcVHwDHqfnfos"
+            "uri": "spotify:artist:fakeArtist000000000001"
           },
           {
             "external_urls": {
-              "spotify": "https://open.spotify.com/artist/264Be2Waq137vybMlFYCnu"
+              "spotify": "https://open.spotify.com/artist/fakeArtist000000000002"
             },
-            "href": "https://api.spotify.com/v1/artists/264Be2Waq137vybMlFYCnu",
-            "id": "264Be2Waq137vybMlFYCnu",
-            "name": "Theo Rose",
+            "href": "https://api.spotify.com/v1/artists/fakeArtist000000000002",
+            "id": "fakeArtist000000000002",
+            "name": "Test Artist Two",
             "type": "artist",
-            "uri": "spotify:artist:264Be2Waq137vybMlFYCnu"
+            "uri": "spotify:artist:fakeArtist000000000002"
           }
         ],
         "disc_number": 1,
-        "duration_ms": 130063,
+        "duration_ms": 187000,
         "explicit": false,
         "external_ids": {
-          "isrc": "ROGRA2500497"
+          "isrc": "ZZFAK2600001"
         },
         "external_urls": {
-          "spotify": "https://open.spotify.com/track/5Cmg8c4WWohkaXwIYGL20n"
+          "spotify": "https://open.spotify.com/track/fakeTrack0000000000001"
         },
-        "href": "https://api.spotify.com/v1/tracks/5Cmg8c4WWohkaXwIYGL20n",
-        "id": "5Cmg8c4WWohkaXwIYGL20n",
-        "is_local": false,
+        "href": "https://api.spotify.com/v1/tracks/fakeTrack0000000000001",
+        "id": "fakeTrack0000000000001",
         "is_playable": true,
-        "name": "Dacă dragostea era pe bani",
+        "name": "Fake Song",
         "track_number": 1,
         "type": "track",
-        "uri": "spotify:track:5Cmg8c4WWohkaXwIYGL20n"
+        "uri": "spotify:track:fakeTrack0000000000001",
+        "is_local": false
+      },
+      {
+        "album": {
+          "album_type": "single",
+          "total_tracks": 1,
+          "external_urls": {
+            "spotify": "https://open.spotify.com/album/fakeAlbum0000000000011"
+          },
+          "href": "https://api.spotify.com/v1/albums/fakeAlbum0000000000011",
+          "id": "fakeAlbum0000000000011",
+          "images": [],
+          "name": "Fake Song (Radio Edit)",
+          "release_date": "2026-01-01",
+          "release_date_precision": "day",
+          "type": "album",
+          "uri": "spotify:album:fakeAlbum0000000000011",
+          "artists": [
+            {
+              "external_urls": {
+                "spotify": "https://open.spotify.com/artist/fakeArtist000000000001"
+              },
+              "href": "https://api.spotify.com/v1/artists/fakeArtist000000000001",
+              "id": "fakeArtist000000000001",
+              "name": "Test Artist One",
+              "type": "artist",
+              "uri": "spotify:artist:fakeArtist000000000001"
+            },
+            {
+              "external_urls": {
+                "spotify": "https://open.spotify.com/artist/fakeArtist000000000002"
+              },
+              "href": "https://api.spotify.com/v1/artists/fakeArtist000000000002",
+              "id": "fakeArtist000000000002",
+              "name": "Test Artist Two",
+              "type": "artist",
+              "uri": "spotify:artist:fakeArtist000000000002"
+            }
+          ]
+        },
+        "artists": [
+          {
+            "external_urls": {
+              "spotify": "https://open.spotify.com/artist/fakeArtist000000000001"
+            },
+            "href": "https://api.spotify.com/v1/artists/fakeArtist000000000001",
+            "id": "fakeArtist000000000001",
+            "name": "Test Artist One",
+            "type": "artist",
+            "uri": "spotify:artist:fakeArtist000000000001"
+          },
+          {
+            "external_urls": {
+              "spotify": "https://open.spotify.com/artist/fakeArtist000000000002"
+            },
+            "href": "https://api.spotify.com/v1/artists/fakeArtist000000000002",
+            "id": "fakeArtist000000000002",
+            "name": "Test Artist Two",
+            "type": "artist",
+            "uri": "spotify:artist:fakeArtist000000000002"
+          }
+        ],
+        "disc_number": 1,
+        "duration_ms": 180000,
+        "explicit": false,
+        "external_ids": {
+          "isrc": "ZZFAK2600011"
+        },
+        "external_urls": {
+          "spotify": "https://open.spotify.com/track/fakeTrack0000000000011"
+        },
+        "href": "https://api.spotify.com/v1/tracks/fakeTrack0000000000011",
+        "id": "fakeTrack0000000000011",
+        "is_playable": false,
+        "restrictions": {
+          "reason": "market"
+        },
+        "name": "Fake Song (Radio Edit)",
+        "track_number": 1,
+        "type": "track",
+        "uri": "spotify:track:fakeTrack0000000000011",
+        "is_local": false
       }
     ]
   }

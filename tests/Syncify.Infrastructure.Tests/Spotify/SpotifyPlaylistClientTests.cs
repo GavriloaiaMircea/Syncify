@@ -18,7 +18,7 @@ public sealed class SpotifyPlaylistClientTests : IDisposable
     public void Dispose() => api.Dispose();
 
     [Fact]
-    public async Task CreatePlaylistAsync_RecordedResponse_ReturnsTheIdAndSpotifyUrl()
+    public async Task CreatePlaylistAsync_FixtureResponse_ReturnsTheIdAndSpotifyUrl()
     {
         var result = await Client().CreatePlaylistAsync("Syncify test (safe to delete)", "description", CancellationToken.None);
 
@@ -76,7 +76,7 @@ public sealed class SpotifyPlaylistClientTests : IDisposable
     }
 
     [Fact]
-    public async Task AddTracksAsync_RecordedResponse_ReturnsTheSnapshotId()
+    public async Task AddTracksAsync_FixtureResponse_ReturnsTheSnapshotId()
     {
         var result = await Client().AddTracksAsync(PlaylistId, ["spotify:track:a", "spotify:track:b"], CancellationToken.None);
 
@@ -116,11 +116,11 @@ public sealed class SpotifyPlaylistClientTests : IDisposable
     }
 
     [Fact]
-    public async Task GetTrackUrisAsync_RecordedResponse_ReturnsTheUrisInPlaylistOrder()
+    public async Task GetTrackUrisAsync_FixtureResponse_ReturnsTheUrisInPlaylistOrder()
     {
         var result = await Client().GetTrackUrisAsync(PlaylistId, CancellationToken.None);
 
-        result.Value.ShouldBe(["spotify:track:5Cmg8c4WWohkaXwIYGL20n", "spotify:track:0UZrcIJLweMCgbnNnZOLwG"]);
+        result.Value.ShouldBe(["spotify:track:fakeTrack0000000000001", "spotify:track:fakeTrack0000000000002"]);
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class SpotifyPlaylistClientTests : IDisposable
 
         var result = await Client().GetTrackUrisAsync(PlaylistId, CancellationToken.None);
 
-        result.Value.ShouldBe(["spotify:track:5Cmg8c4WWohkaXwIYGL20n", "spotify:track:0UZrcIJLweMCgbnNnZOLwG"]);
+        result.Value.ShouldBe(["spotify:track:fakeTrack0000000000001", "spotify:track:fakeTrack0000000000002"]);
         ReadRequests().Count.ShouldBe(2);
     }
 

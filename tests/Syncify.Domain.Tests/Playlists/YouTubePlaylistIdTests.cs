@@ -44,7 +44,7 @@ public sealed class YouTubePlaylistIdTests
     [InlineData("https://www.youtube.com/playlist?list=PL%20Op8kZQdZGQs")]
     [InlineData("https://example.com/playlist?list=PLOp8kZQdZGQs")]
     [InlineData("https://youtube.com.evil.example/playlist?list=PLOp8kZQdZGQs")]
-    [InlineData("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")]
+    [InlineData("https://open.spotify.com/playlist/fakePlaylistId00000002")]
     public void TryParse_NotAPlaylist_ReturnsFalse(string? input)
     {
         YouTubePlaylistId.TryParse(input, out var id).ShouldBeFalse();
