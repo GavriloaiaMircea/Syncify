@@ -1,8 +1,8 @@
 namespace Syncify.Application.Sync;
 
 /// <summary>
-/// The right to work on one playlist link until disposed. <see cref="Token"/> is cancelled when the caller gives up or
-/// when a disconnect stops every running job.
+/// The right to work on one playlist link until disposed. <see cref="Token"/> is cancelled when the caller gives up,
+/// when a disconnect stops every running job, or when an unlink stops the job of its link.
 /// </summary>
 public sealed class SyncLease : IDisposable
 {
@@ -24,7 +24,7 @@ public sealed class SyncLease : IDisposable
 
     public CancellationToken Token => linked.Token;
 
-    /// <summary>True when a disconnect stopped the job, as opposed to the caller giving up.</summary>
+    /// <summary>True when a disconnect or an unlink stopped the job, as opposed to the caller giving up.</summary>
     public bool WasStopped => stop.IsCancellationRequested;
 
     internal Task Released => released.Task;

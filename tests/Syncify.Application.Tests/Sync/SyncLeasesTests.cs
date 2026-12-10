@@ -72,4 +72,39 @@ public sealed class SyncLeasesTests
         lease.Token.IsCancellationRequested.ShouldBeTrue();
         lease.WasStopped.ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task TakeOverAsync_KeyHeld_StopsTheHolderAndTakesTheLeaseOnceItLetsGo()
+    {
+        var running = leases.TryAcquire("a", CancellationToken.None).Lease!;
+        using var other = leases.TryAcquire("b", CancellationToken.None).Lease!;
+
+        var takingOver = leases.TakeOverAsync("a", CancellationToken.None);
+
+        running.WasStopped.ShouldBeTrue();
+        other.WasStopped.ShouldBeFalse();
+
+        // Only the holder letting go can complete it, so this holds without waiting for anything.
+        takingOver.IsCompleted.ShouldBeFalse();
+        running.Dispose();
+        using var taken = await takingOver.WaitAsync(TimeSpan.FromSeconds(5));
+        taken.ShouldNotBeNull();
+        leases.TryAcquire("a", CancellationToken.None).Refusal.ShouldBe(SyncLeaseRefusal.AlreadyHeld);
+    }
+
+    [Fact]
+    public async Task TakeOverAsync_KeyFree_TakesTheLeaseAtOnce()
+    {
+        using var taken = await leases.TakeOverAsync("a", CancellationToken.None);
+
+        taken.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task TakeOverAsync_DisconnectUnderWay_ReturnsNull()
+    {
+        using var block = await leases.BlockAsync(CancellationToken.None);
+
+        (await leases.TakeOverAsync("a", CancellationToken.None)).ShouldBeNull();
+    }
 }

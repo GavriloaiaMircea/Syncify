@@ -22,6 +22,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddOptions<WebOptions>()
     .BindConfiguration(WebOptions.SectionName)
     .ValidateDataAnnotations();
+builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
@@ -45,6 +46,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 app.UseCors("Web");
 
 app.MapSpotifyAuthEndpoints();
+app.MapPlaylistEndpoints();
 
 app.MapGet("/health", (TimeProvider timeProvider) => Results.Ok(new
 {

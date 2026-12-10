@@ -22,6 +22,12 @@ public static class DependencyInjection
         services.AddSingleton<SyncLeases>();
         services.AddScoped<PlaylistLinkService>();
         services.AddScoped<PlaylistSyncService>();
+        services.AddSingleton<SyncQueue>();
+        services.AddSingleton<SyncRunner>();
+        services.AddScoped<ISyncJob, PlaylistSyncJob>();
+        services.AddScoped<SyncNowService>();
+        services.AddScoped<PlaylistUnlinkService>();
+        services.AddScoped<PlaylistLinkQueries>();
 
         return services;
     }

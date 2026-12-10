@@ -31,5 +31,7 @@ internal sealed class PlaylistLinkRow
 
     public int? LastRunStillToSearch { get; set; }
 
+    public DateTimeOffset? RetryNotBefore { get; set; }
+
     public List<PlaylistLinkVideoRow> SyncedVideos { get; set; } = [];
 }

@@ -36,7 +36,7 @@ public sealed class PlaylistSyncService(
         }
         catch (OperationCanceledException) when (lease.WasStopped && !cancellationToken.IsCancellationRequested)
         {
-            // A disconnect deleted the link while it ran; there is nothing left to record the run on.
+            // A disconnect or an unlink deleted the link while it ran; there is nothing left to record the run on.
             return PlaylistSyncResult.Disconnected;
         }
     }

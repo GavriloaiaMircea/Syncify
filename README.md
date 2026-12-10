@@ -68,6 +68,18 @@ dotnet user-secrets set "Spotify:ClientId" "<value>" --project src/Syncify.Api
 3. Start Postgres and the API, then open `http://127.0.0.1:5050/auth/spotify/login` in a browser and approve the app. Spotify returns to the API, which redirects to the dashboard with `?spotify=connected`, `denied` or `error`.
 4. Check `http://127.0.0.1:5050/auth/spotify/status`. `reconnectSoon` turns true 14 days before the login expires: Spotify refresh tokens last 180 days and refreshing does not extend them, so log in again then. `DELETE /auth/spotify` disconnects and deletes the stored account and all sync data.
 
+## Link and sync a playlist
+
+Until the dashboard can do it, use the API reference at `http://127.0.0.1:5050/scalar` (the "Playlists" endpoints), with Spotify connected first (see above).
+
+1. **Link**: `POST /playlists` with `{ "youTubeLink": "https://www.youtube.com/playlist?list=..." }`. Syncify creates a private Spotify playlist with the same name and returns the link (`201`; `200` with the existing link if the YouTube playlist is linked already). The YouTube playlist must be **public or unlisted**: Syncify reads YouTube with an API key, without a Google login, so it cannot see private playlists. Linking does not sync.
+2. **Sync now**: `POST /playlists/{id}/sync` queues a sync (`202`) that runs in the background, one at a time. It adds the matched tracks the Spotify playlist doesn't have yet and never removes anything. A large playlist takes minutes, because Spotify searches are paced at about two per second.
+3. **Follow it**: `GET /playlists/{id}` (or `GET /playlists` for all) shows `state` (`Idle`, `Queued` or `Running`) and, once it is idle again, `lastRun` with the outcome and counts.
+
+If Spotify rate limits a run, the run stops and keeps what it did; `retryNotBefore` says when "Sync now" is accepted again (until then it answers `429` with `Retry-After`). The next run carries on where the last one stopped. Stopping the API stops a running sync the same way; nothing is restarted automatically.
+
+**Unlink**: `DELETE /playlists/{id}` stops the link's sync and deletes the link and its sync data. It does **not** delete the Spotify playlist: it stays in your Spotify account with the tracks it has.
+
 ## Privacy
 
 [PRIVACY.md](PRIVACY.md) says what Syncify stores, where, and how to delete it.

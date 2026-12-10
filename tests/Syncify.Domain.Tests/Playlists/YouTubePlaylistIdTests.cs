@@ -68,4 +68,12 @@ public sealed class YouTubePlaylistIdTests
         raw.ShouldBe(fromLink);
         raw!.ToString().ShouldBe("PLOp8kZQdZGQs");
     }
+
+    [Fact]
+    public void Url_AnyInput_IsThePlaylistPage()
+    {
+        YouTubePlaylistId.TryParse("https://music.youtube.com/watch?v=abc&list=PLOp8kZQdZGQs", out var id);
+
+        id!.Url.ShouldBe(new Uri("https://www.youtube.com/playlist?list=PLOp8kZQdZGQs"));
+    }
 }

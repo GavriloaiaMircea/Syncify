@@ -21,4 +21,7 @@ public enum SyncRunOutcome
 
     NotConnected,
     ReconnectRequired,
+
+    /// <summary>The run stopped on an unexpected error (a bug or an infrastructure failure); the API log has the details.</summary>
+    Failed,
 }

@@ -16,6 +16,12 @@ internal sealed class PlaylistSyncStore(SyncifyDbContext db) : IPlaylistSyncStor
         return ToLink(await Links().SingleOrDefaultAsync(link => link.YouTubePlaylistId == youTubePlaylistId.Value, cancellationToken));
     }
 
+    public async Task<IReadOnlyList<PlaylistLink>> ListLinksAsync(CancellationToken cancellationToken)
+    {
+        var rows = await Links().OrderBy(link => link.CreatedAt).ThenBy(link => link.Id).ToListAsync(cancellationToken);
+        return [.. rows.Select(row => ToLink(row)!)];
+    }
+
     public async Task AddLinkAsync(PlaylistLink link, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -26,6 +32,7 @@ internal sealed class PlaylistSyncStore(SyncifyDbContext db) : IPlaylistSyncStor
             YouTubePlaylistId = link.YouTubePlaylistId.Value,
             SpotifyPlaylistId = link.SpotifyPlaylistId,
             CreatedAt = link.CreatedAt,
+            RetryNotBefore = link.RetryNotBefore,
         };
         WriteLastRun(row, link.LastRun);
         row.SyncedVideos.AddRange(link.SyncedVideoIds.Select(videoId => new PlaylistLinkVideoRow
@@ -90,6 +97,14 @@ internal sealed class PlaylistSyncStore(SyncifyDbContext db) : IPlaylistSyncStor
                 cancellationToken);
     }
 
+    public async Task SaveRetryNotBeforeAsync(Guid linkId, DateTimeOffset? retryNotBefore, CancellationToken cancellationToken)
+    {
+        var value = retryNotBefore?.ToUniversalTime();
+        await db.PlaylistLinks
+            .Where(link => link.Id == linkId)
+            .ExecuteUpdateAsync(set => set.SetProperty(link => link.RetryNotBefore, value), cancellationToken);
+    }
+
     public async Task<IReadOnlyDictionary<string, VideoMatch>> GetMatchesAsync(
         IReadOnlyCollection<string> videoIds,
         CancellationToken cancellationToken)
@@ -118,6 +133,25 @@ internal sealed class PlaylistSyncStore(SyncifyDbContext db) : IPlaylistSyncStor
             ON CONFLICT (youtube_video_id) DO NOTHING
             """,
             cancellationToken);
+    }
+
+    public async Task<bool> DeleteLinkAsync(Guid linkId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.PlaylistLinkVideos.Where(video => video.LinkId == linkId).ExecuteDeleteAsync(cancellationToken);
+        if (await db.PlaylistLinks.Where(link => link.Id == linkId).ExecuteDeleteAsync(cancellationToken) == 0)
+        {
+            return false;
+        }
+
+        // Every orphaned track ID goes, not only this link's: a match another link found but has not added yet is
+        // searched again by that link's next run.
+        await db.VideoMatches
+            .Where(match => match.SpotifyTrackId != null
+                && !db.PlaylistLinkVideos.Any(video => video.YouTubeVideoId == match.YouTubeVideoId))
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task DeleteAllAsync(CancellationToken cancellationToken)
@@ -150,7 +184,8 @@ internal sealed class PlaylistSyncStore(SyncifyDbContext db) : IPlaylistSyncStor
             row.SpotifyPlaylistId,
             row.CreatedAt,
             row.SyncedVideos.Select(video => video.YouTubeVideoId),
-            ReadLastRun(row));
+            ReadLastRun(row),
+            row.RetryNotBefore);
     }
 
     private static SyncRunSummary? ReadLastRun(PlaylistLinkRow row)

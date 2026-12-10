@@ -91,6 +91,10 @@ namespace Syncify.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("last_run_unavailable");
 
+                    b.Property<DateTimeOffset?>("RetryNotBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_not_before");
+
                     b.Property<string>("SpotifyPlaylistId")
                         .IsRequired()
                         .HasColumnType("text")
