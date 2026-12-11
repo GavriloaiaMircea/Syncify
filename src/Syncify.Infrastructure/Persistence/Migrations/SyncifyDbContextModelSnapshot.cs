@@ -45,6 +45,29 @@ namespace Syncify.Infrastructure.Persistence.Migrations
                     b.ToTable("data_protection_keys", (string)null);
                 });
 
+            modelBuilder.Entity("Syncify.Infrastructure.Persistence.LinkReviewVideoRow", b =>
+                {
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<string>("YouTubeVideoId")
+                        .HasColumnType("text")
+                        .HasColumnName("youtube_video_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("LinkId", "YouTubeVideoId")
+                        .HasName("pk_link_review_videos");
+
+                    b.HasIndex("YouTubeVideoId")
+                        .HasDatabaseName("ix_link_review_videos_youtube_video_id");
+
+                    b.ToTable("link_review_videos", (string)null);
+                });
+
             modelBuilder.Entity("Syncify.Infrastructure.Persistence.PlaylistLinkRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -135,6 +158,46 @@ namespace Syncify.Infrastructure.Persistence.Migrations
                     b.ToTable("playlist_link_videos", (string)null);
                 });
 
+            modelBuilder.Entity("Syncify.Infrastructure.Persistence.ReviewSnapshotRow", b =>
+                {
+                    b.Property<string>("YouTubeVideoId")
+                        .HasColumnType("text")
+                        .HasColumnName("youtube_video_id");
+
+                    b.PrimitiveCollection<string[]>("ArtistNames")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("artist_names");
+
+                    b.Property<string>("ChannelTitle")
+                        .HasColumnType("text")
+                        .HasColumnName("channel_title");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("SpotifyTrackId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("spotify_track_id");
+
+                    b.Property<string>("TrackName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("track_name");
+
+                    b.Property<string>("VideoTitle")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("video_title");
+
+                    b.HasKey("YouTubeVideoId")
+                        .HasName("pk_review_snapshots");
+
+                    b.ToTable("review_snapshots", (string)null);
+                });
+
             modelBuilder.Entity("Syncify.Infrastructure.Persistence.SpotifyConnectionRow", b =>
                 {
                     b.Property<short>("Id")
@@ -183,6 +246,10 @@ namespace Syncify.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("matched_at");
 
+                    b.Property<bool>("ResolvedByOwner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("resolved_by_owner");
+
                     b.Property<string>("SpotifyTrackId")
                         .HasColumnType("text")
                         .HasColumnName("spotify_track_id");
@@ -197,8 +264,27 @@ namespace Syncify.Infrastructure.Persistence.Migrations
 
                     b.ToTable("video_matches", null, t =>
                         {
+                            t.HasCheckConstraint("ck_video_matches_not_resolved_while_awaiting_review", "NOT (status = 'NeedsReview' AND resolved_by_owner)");
+
                             t.HasCheckConstraint("ck_video_matches_track_id_only_when_matched", "(status = 'Matched') = (spotify_track_id IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Syncify.Infrastructure.Persistence.LinkReviewVideoRow", b =>
+                {
+                    b.HasOne("Syncify.Infrastructure.Persistence.PlaylistLinkRow", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_link_review_videos_playlist_links");
+
+                    b.HasOne("Syncify.Infrastructure.Persistence.VideoMatchRow", null)
+                        .WithMany()
+                        .HasForeignKey("YouTubeVideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_link_review_videos_video_matches");
                 });
 
             modelBuilder.Entity("Syncify.Infrastructure.Persistence.PlaylistLinkVideoRow", b =>
@@ -209,6 +295,16 @@ namespace Syncify.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_playlist_link_videos_playlist_links");
+                });
+
+            modelBuilder.Entity("Syncify.Infrastructure.Persistence.ReviewSnapshotRow", b =>
+                {
+                    b.HasOne("Syncify.Infrastructure.Persistence.VideoMatchRow", null)
+                        .WithOne()
+                        .HasForeignKey("Syncify.Infrastructure.Persistence.ReviewSnapshotRow", "YouTubeVideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_review_snapshots_video_matches");
                 });
 
             modelBuilder.Entity("Syncify.Infrastructure.Persistence.PlaylistLinkRow", b =>

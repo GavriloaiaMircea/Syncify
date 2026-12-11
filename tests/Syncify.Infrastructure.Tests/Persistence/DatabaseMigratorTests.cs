@@ -23,7 +23,7 @@ public sealed class DatabaseMigratorTests(PostgresFixture postgres)
         (await db.Database.GetPendingMigrationsAsync()).ShouldBeEmpty();
         (await db.Database.GetAppliedMigrationsAsync()).ShouldNotBeEmpty();
         (await TableNamesAsync(connectionString)).ShouldBe(
-            ["__EFMigrationsHistory", "data_protection_keys", "spotify_connection", "playlist_links", "playlist_link_videos", "video_matches"],
+            ["__EFMigrationsHistory", "data_protection_keys", "spotify_connection", "playlist_links", "playlist_link_videos", "video_matches", "review_snapshots", "link_review_videos"],
             ignoreOrder: true);
     }
 

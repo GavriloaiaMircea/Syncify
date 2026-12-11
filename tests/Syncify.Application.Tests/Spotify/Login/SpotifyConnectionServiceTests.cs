@@ -106,7 +106,7 @@ public sealed class SpotifyConnectionServiceTests
         var link = PlaylistLink.Create(FakeYouTubeClient.PlaylistId, "spotifyPlaylist", time);
         await syncStore.AddLinkAsync(link, CancellationToken.None);
         await syncStore.AddSyncedVideosAsync(link.Id, ["video1"], AuthorizedAt, CancellationToken.None);
-        await syncStore.AddMatchAsync(VideoMatch.Matched("video1", "track1", AuthorizedAt), CancellationToken.None);
+        await syncStore.AddMatchAsync(VideoMatch.Matched("video1", "track1", AuthorizedAt), new LinkPosition(link.Id, 0), CancellationToken.None);
 
         await Service().DisconnectAsync(CancellationToken.None);
 
@@ -165,7 +165,7 @@ public sealed class SpotifyConnectionServiceTests
     {
         store.Connection = SpotifyConnection.Authorize("account", "Owner", "refresh", [], time);
         store.ReadError = new CryptographicException("The key was not found in the key ring.");
-        await syncStore.AddMatchAsync(VideoMatch.NotFound("video1", AuthorizedAt), CancellationToken.None);
+        await syncStore.AddMatchAsync(VideoMatch.NotFound("video1", AuthorizedAt), new LinkPosition(Guid.NewGuid(), 0), CancellationToken.None);
 
         await Service().GetStatusAsync(CancellationToken.None);
 

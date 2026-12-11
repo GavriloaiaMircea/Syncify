@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Syncify.Application.Review;
 using Syncify.Application.Spotify;
 using Syncify.Application.Spotify.Login;
 using Syncify.Application.Sync;
@@ -60,6 +61,8 @@ internal sealed class SyncTestBed : IDisposable
 
     public PlaylistUnlinkService UnlinkService() => new(Store, Queue, Leases);
 
+    public ReviewService ReviewService() => new(Store, Time);
+
     public async Task<PlaylistLink> LinkAsync()
     {
         var result = await LinkService().LinkAsync(FakeYouTubeClient.PlaylistId, CancellationToken.None);
@@ -81,6 +84,19 @@ internal sealed class SyncTestBed : IDisposable
 
         return this;
     }
+
+    /// <summary>Makes "Artist {n} - Song {n}" find only a remix, "Song {n} - Remix" with ID "t{n}": the owner must review it.</summary>
+    public SyncTestBed Ambiguous(params int[] numbers)
+    {
+        foreach (var n in numbers)
+        {
+            Search.Returns(StrictQuery(n), AmbiguousTrack(n));
+        }
+
+        return this;
+    }
+
+    public static SpotifyTrack AmbiguousTrack(int n) => FakeSpotifyClient.Track($"t{n}", $"Song {n} - Remix", $"Artist {n}");
 
     public static string StrictQuery(int n) => $"track:song {n} artist:artist {n}";
 

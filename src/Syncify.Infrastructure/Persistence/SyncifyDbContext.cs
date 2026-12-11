@@ -15,6 +15,10 @@ public sealed class SyncifyDbContext(DbContextOptions<SyncifyDbContext> options)
 
     internal DbSet<VideoMatchRow> VideoMatches => Set<VideoMatchRow>();
 
+    internal DbSet<ReviewSnapshotRow> ReviewSnapshots => Set<ReviewSnapshotRow>();
+
+    internal DbSet<LinkReviewVideoRow> LinkReviewVideos => Set<LinkReviewVideoRow>();
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -73,14 +77,61 @@ public sealed class SyncifyDbContext(DbContextOptions<SyncifyDbContext> options)
         modelBuilder.Entity<VideoMatchRow>(match =>
         {
             match.ToTable("video_matches", table =>
+            {
                 table.HasCheckConstraint(
                     "ck_video_matches_track_id_only_when_matched",
-                    $"(status = '{nameof(VideoMatchStatus.Matched)}') = (spotify_track_id IS NOT NULL)"));
+                    $"(status = '{nameof(VideoMatchStatus.Matched)}') = (spotify_track_id IS NOT NULL)");
+                table.HasCheckConstraint(
+                    "ck_video_matches_not_resolved_while_awaiting_review",
+                    $"NOT (status = '{nameof(VideoMatchStatus.NeedsReview)}' AND resolved_by_owner)");
+            });
             match.HasKey(m => m.YouTubeVideoId).HasName("pk_video_matches");
             match.Property(m => m.YouTubeVideoId).HasColumnName("youtube_video_id");
             match.Property(m => m.Status).HasColumnName("status").HasConversion<string>();
             match.Property(m => m.SpotifyTrackId).HasColumnName("spotify_track_id");
             match.Property(m => m.MatchedAt).HasColumnName("matched_at");
+            match.Property(m => m.ResolvedByOwner).HasColumnName("resolved_by_owner");
+        });
+
+        modelBuilder.Entity<ReviewSnapshotRow>(snapshot =>
+        {
+            snapshot.ToTable("review_snapshots");
+            snapshot.HasKey(s => s.YouTubeVideoId).HasName("pk_review_snapshots");
+            snapshot.Property(s => s.YouTubeVideoId).HasColumnName("youtube_video_id");
+            snapshot.Property(s => s.VideoTitle).HasColumnName("video_title");
+            snapshot.Property(s => s.ChannelTitle).HasColumnName("channel_title");
+            snapshot.Property(s => s.SpotifyTrackId).HasColumnName("spotify_track_id");
+            snapshot.Property(s => s.TrackName).HasColumnName("track_name");
+            snapshot.Property(s => s.ArtistNames).HasColumnName("artist_names");
+            snapshot.Property(s => s.DurationMs).HasColumnName("duration_ms");
+
+            // Deleting the match (disconnect) deletes its snapshot.
+            snapshot.HasOne<VideoMatchRow>()
+                .WithOne()
+                .HasForeignKey<ReviewSnapshotRow>(s => s.YouTubeVideoId)
+                .HasConstraintName("fk_review_snapshots_video_matches")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LinkReviewVideoRow>(video =>
+        {
+            video.ToTable("link_review_videos");
+            video.HasKey(v => new { v.LinkId, v.YouTubeVideoId }).HasName("pk_link_review_videos");
+            video.Property(v => v.LinkId).HasColumnName("link_id");
+            video.Property(v => v.YouTubeVideoId).HasColumnName("youtube_video_id");
+            video.Property(v => v.Position).HasColumnName("position");
+            video.HasIndex(v => v.YouTubeVideoId).HasDatabaseName("ix_link_review_videos_youtube_video_id");
+
+            video.HasOne<PlaylistLinkRow>()
+                .WithMany()
+                .HasForeignKey(v => v.LinkId)
+                .HasConstraintName("fk_link_review_videos_playlist_links")
+                .OnDelete(DeleteBehavior.Cascade);
+            video.HasOne<VideoMatchRow>()
+                .WithMany()
+                .HasForeignKey(v => v.YouTubeVideoId)
+                .HasConstraintName("fk_link_review_videos_video_matches")
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<DataProtectionKey>(key =>
