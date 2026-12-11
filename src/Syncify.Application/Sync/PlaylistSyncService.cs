@@ -75,7 +75,10 @@ public sealed class PlaylistSyncService(
         var stored = await store.GetMatchesAsync(videoIds, cancellationToken);
         run.Matches = new Dictionary<string, VideoMatch>(stored, StringComparer.Ordinal);
 
-        var retryAfter = await SearchUnmatchedAsync(videos, run.Matches, cancellationToken);
+        var retryAfter = await SearchUnmatchedAsync(link.Id, videos, run.Matches, cancellationToken);
+
+        // Also after a rate limit: what was searched so far is stored, and its snapshots need their links recorded.
+        await store.SaveReviewVideosAsync(link.Id, ReviewVideos(link, videos, run.Matches), cancellationToken);
         if (retryAfter is not null)
         {
             return await FinishAsync(run, SyncRunOutcome.RateLimited, cancellationToken, retryAfter: retryAfter);
@@ -114,13 +117,16 @@ public sealed class PlaylistSyncService(
     }
 
     private async Task<TimeSpan?> SearchUnmatchedAsync(
+        Guid linkId,
         IReadOnlyList<YouTubeVideo> videos,
         Dictionary<string, VideoMatch> matches,
         CancellationToken cancellationToken)
     {
-        // Each video is searched once ever: a stored match, whatever its status, is not searched again.
+        // Each video is searched once ever: a stored match, whatever its status, is not searched again, except one
+        // awaiting review that was stored without the snapshot the owner needs to decide.
         var toSearch = videos
-            .Where(video => video.Availability == VideoAvailability.Available && !matches.ContainsKey(video.VideoId))
+            .Where(video => video.Availability == VideoAvailability.Available
+                && (!matches.TryGetValue(video.VideoId, out var stored) || stored.IsSearchedAgain))
             .DistinctBy(video => video.VideoId, StringComparer.Ordinal)
             .ToList();
 
@@ -129,7 +135,7 @@ public sealed class PlaylistSyncService(
             async (found, token) =>
             {
                 var match = ToVideoMatch(found);
-                await store.AddMatchAsync(match, token);
+                await store.AddMatchAsync(match, new LinkPosition(linkId, found.Video.Position), token);
                 matches[match.VideoId] = match;
             },
             cancellationToken);
@@ -143,9 +149,40 @@ public sealed class PlaylistSyncService(
         return found.Search.Match!.Status switch
         {
             MatchStatus.Matched => VideoMatch.Matched(videoId, found.Search.Track!.Id, now),
-            MatchStatus.Ambiguous => VideoMatch.NeedsReview(videoId, now),
+            MatchStatus.Ambiguous => VideoMatch.NeedsReview(videoId, ToReviewSnapshot(found), now),
             _ => VideoMatch.NotFound(videoId, now),
         };
+    }
+
+    // Exactly what the review screen shows: no album, images or popularity.
+    private static ReviewSnapshot ToReviewSnapshot(FoundVideo found)
+    {
+        var track = found.Search.Track ?? throw new InvalidOperationException("An ambiguous match has a best candidate.");
+        return new ReviewSnapshot(
+            found.Video.Title,
+            found.Video.ChannelTitle,
+            new ReviewCandidate(track.Id, track.Name, track.Artists, track.Duration));
+    }
+
+    /// <summary>
+    /// The link's videos whose stored match it still needs although it has not synced them: awaiting review, or
+    /// accepted by the owner and not added by this link yet. Each with its first position in the playlist.
+    /// </summary>
+    private static Dictionary<string, int> ReviewVideos(PlaylistLink link, IReadOnlyList<YouTubeVideo> videos, Dictionary<string, VideoMatch> matches)
+    {
+        var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var video in videos)
+        {
+            if (video.Availability == VideoAvailability.Available
+                && matches.TryGetValue(video.VideoId, out var match)
+                && (match.AwaitsReview
+                    || (match.Status == VideoMatchStatus.Matched && match.ResolvedByOwner && !link.SyncedVideoIds.Contains(video.VideoId))))
+            {
+                positions.TryAdd(video.VideoId, video.Position);
+            }
+        }
+
+        return positions;
     }
 
     private async Task MarkSyncedAsync(PlaylistLink link, IReadOnlyCollection<string> videoIds, CancellationToken cancellationToken)

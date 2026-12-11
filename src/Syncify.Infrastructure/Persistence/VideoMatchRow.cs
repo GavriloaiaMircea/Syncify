@@ -11,4 +11,6 @@ internal sealed class VideoMatchRow
     public string? SpotifyTrackId { get; set; }
 
     public DateTimeOffset MatchedAt { get; set; }
+
+    public bool ResolvedByOwner { get; set; }
 }
