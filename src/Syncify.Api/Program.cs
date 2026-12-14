@@ -47,6 +47,7 @@ app.UseCors("Web");
 
 app.MapSpotifyAuthEndpoints();
 app.MapPlaylistEndpoints();
+app.MapReviewEndpoints();
 
 app.MapGet("/health", (TimeProvider timeProvider) => Results.Ok(new
 {

@@ -17,7 +17,7 @@ public sealed class SyncCountsTests
         var matches = new Dictionary<string, VideoMatch>
         {
             ["a"] = VideoMatch.Matched("a", "1", Now),
-            ["b"] = VideoMatch.NeedsReview("b", Now),
+            ["b"] = VideoMatch.NeedsReview("b", Reviews.Snapshot(), Now),
             ["c"] = VideoMatch.NotFound("c", Now),
             ["e"] = VideoMatch.Matched("e", "5", Now),
         };

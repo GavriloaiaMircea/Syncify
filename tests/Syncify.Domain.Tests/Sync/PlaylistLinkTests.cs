@@ -99,7 +99,7 @@ public sealed class PlaylistLinkTests
             .Select(pair => pair.Split(':'))
             .Select(pair => pair[1] switch
             {
-                "?" => VideoMatch.NeedsReview(pair[0], Now),
+                "?" => VideoMatch.NeedsReview(pair[0], Reviews.Snapshot(), Now),
                 "-" => VideoMatch.NotFound(pair[0], Now),
                 var track => VideoMatch.Matched(pair[0], track, Now),
             })

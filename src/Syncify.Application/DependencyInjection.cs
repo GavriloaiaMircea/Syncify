@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Syncify.Application.Preview;
+using Syncify.Application.Review;
 using Syncify.Application.Spotify;
 using Syncify.Application.Spotify.Login;
 using Syncify.Application.Sync;
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<SyncNowService>();
         services.AddScoped<PlaylistUnlinkService>();
         services.AddScoped<PlaylistLinkQueries>();
+        services.AddScoped<ReviewService>();
 
         return services;
     }
